@@ -88,14 +88,19 @@ def validate_evidence_records(records, base="evidence"):
 
 def remap_references(value, merge_map):
     """Remap references in supported finding and review-item collections."""
+    original = copy.deepcopy(value)
     resolved = copy.deepcopy(value)
-    evidence_ids = {
-        record["id"] for record in resolved.get("evidence", [])
-        if isinstance(record, dict) and isinstance(record.get("id"), str)
-    } if isinstance(resolved, dict) else set()
-    flattened, errors = validate_remap_mapping(merge_map, evidence_ids)
+    evidence = resolved.get("evidence", []) if isinstance(resolved, dict) else []
+    evidence_errors = validate_evidence_records(evidence)
+    if evidence_errors:
+        return original, evidence_errors
+    owners, active_ids, ownership_errors = _evidence_ownership(evidence)
+    if ownership_errors:
+        return original, ownership_errors
+    evidence_ids = active_ids
+    flattened, errors = validate_remap_mapping(merge_map, owners, active_ids)
     if errors:
-        return resolved, errors
+        return original, errors
 
     reference_collections = ("findings", "challenges", "alternatives", "open_questions")
     for collection_name in reference_collections:
@@ -127,11 +132,39 @@ def remap_references(value, merge_map):
                     seen.add(target)
                     rewritten.append(target)
             item["evidence_ids"] = rewritten
-    return resolved, errors
+    if errors:
+        return original, errors
+    return resolved, []
 
 
-def validate_remap_mapping(merge_map, surviving_ids):
-    """Validate transitive remap mappings and return a resolved mapping or errors."""
+def _evidence_ownership(records):
+    """Map each evidence identifier to its surviving top-level record."""
+    owners = {}
+    active_ids = set()
+    errors = []
+
+    def claim(record, owner, path):
+        evidence_id = record["id"]
+        if evidence_id in owners:
+            previous = owners[evidence_id]
+            code = ("AMBIGUOUS_EVIDENCE_OWNERSHIP"
+                    if previous != owner else "DUPLICATE_PROVENANCE_ID")
+            errors.append(_issue(code, _path(path, "id")))
+            return
+        owners[evidence_id] = owner
+        nested = record.get("merged_records", [])
+        for index, merged in enumerate(nested):
+            claim(merged, owner, _path(path, "merged_records", index))
+
+    for index, record in enumerate(records):
+        owner = record["id"]
+        active_ids.add(owner)
+        claim(record, owner, _path("evidence", index))
+    return owners, active_ids, errors
+
+
+def validate_remap_mapping(merge_map, provenance_owners, active_ids):
+    """Validate mappings against preserved merge ownership, then resolve transitively."""
     if not isinstance(merge_map, dict):
         return None, [_issue("INVALID_MERGE_MAP", "merge_map")]
     resolved = {}
@@ -144,9 +177,17 @@ def validate_remap_mapping(merge_map, surviving_ids):
         if not isinstance(target, str) or not target.strip():
             errors.append(_issue("INVALID_REMAP_TARGET", path))
             continue
-        if source in surviving_ids:
+        if source in active_ids:
             errors.append(_issue("ACTIVE_REMAP_SOURCE", path))
             continue
+        if source not in provenance_owners:
+            errors.append(_issue("UNOWNED_REMAP_SOURCE", path))
+            continue
+        if target not in provenance_owners:
+            errors.append(_issue("UNOWNED_REMAP_TARGET", path))
+            continue
+        if provenance_owners[source] != provenance_owners[target]:
+            errors.append(_issue("REMAP_PROVENANCE_MISMATCH", path))
     if errors:
         return None, errors
     for index, source in enumerate(merge_map):
@@ -158,7 +199,7 @@ def validate_remap_mapping(merge_map, surviving_ids):
                 break
             seen.add(current)
             current = merge_map[current]
-        if current not in surviving_ids:
+        if current not in active_ids:
             errors.append(_issue("DANGLING_REMAP_TARGET", _path("merge_map", index)))
         else:
             resolved[source] = current

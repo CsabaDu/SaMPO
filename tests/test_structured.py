@@ -215,7 +215,8 @@ class Tests(unittest.TestCase):
         original=__import__('copy').deepcopy(record)
         out=deduplicate([record])
         self.assertEqual(record,original)
-        data={'evidence':[dict(record,id='E1')],'findings':[{'id':'F1','evidence_ids':['E2','E2','E1']}]}
+        data={'evidence':[dict(record,id='E1',merged_records=[dict(nested,id='E2')])],
+              'findings':[{'id':'F1','evidence_ids':['E2','E2','E1']}]}
         remapped=remap_evidence_references(data,{'E2':'E1'})
         self.assertEqual(remapped['findings'][0]['evidence_ids'],['E1'])
         left=dict(id='L1',claim='duplicate',entity='A',event_date='2026-01-01',
@@ -237,7 +238,11 @@ class Tests(unittest.TestCase):
                     findings=[{'id':'F1','evidence_ids':['B','X']}])
         with self.assertRaises(ValueError): remap_evidence_references(active,{'B':'A'})
         with self.assertRaises(ValueError): remap_evidence_references(active,{'C':'A'})
-        transitive=dict(evidence=[{'id':'A','claim':'test','sources':['A'],'status':'observed'}],
+        transitive=dict(evidence=[{'id':'A','claim':'test','sources':['A'],'status':'observed',
+                                   'merged_records':[{'id':'B','claim':'test','sources':['B'],
+                                                      'status':'observed','merged_records':[
+                                                          {'id':'C','claim':'test','sources':['C'],
+                                                           'status':'observed'}]}]}],
                         findings=[{'id':'F1','evidence_ids':['C']}],
                         extension={'evidence_ids':['C']})
         remapped=remap_evidence_references(transitive,{'C':'B','B':'A'})
@@ -247,6 +252,109 @@ class Tests(unittest.TestCase):
             remap_evidence_references(transitive,{'C':[]})
         with self.assertRaises(ValueError):
             remap_evidence_references(transitive,{'C':'B','B':[]})
+
+    def test_remap_requires_merge_provenance_ownership(self):
+        from copy import deepcopy
+        def evidence(eid, merged=()):
+            record=dict(id=eid,claim=eid,sources=[eid],status='observed')
+            if merged:
+                record['merged_records']=list(merged)
+            return record
+
+        a=dict(id='A',claim='same',entity='entity',event_date='2026-01-01',
+               scope='scope',status='observed',event_id='event',sources=['A'])
+        b=dict(a,id='B',sources=['B'])
+        merged=deduplicate([a,b])
+        self.assertEqual(merged['merge_map'],{'B':'A'})
+        valid=dict(evidence=merged['evidence'],
+                   findings=[{'id':'F1','evidence_ids':['B']}])
+        self.assertEqual(remap_evidence_references(valid,merged['merge_map'])['findings'][0]['evidence_ids'],['A'])
+
+        unrelated=dict(evidence=merged['evidence']+[evidence('C')],
+                       findings=[{'id':'F1','evidence_ids':['B']}])
+        original=deepcopy(unrelated)
+        with self.assertRaises(ValueError):
+            remap_evidence_references(unrelated,{'B':'C'})
+        self.assertEqual(unrelated,original)
+        with self.assertRaises(ValueError):
+            validate_state(dict(
+                version='1.2.2',run_id='R1',date='2026-01-01',scope='test',
+                roles=['PM'],evidence=unrelated['evidence'],
+                findings=[dict(id='F1',role='PM',kind='reported',
+                               statement='synthetic',evidence_ids=['B'])],
+                no_findings_roles=[],challenges=[],alternatives=[],
+                open_questions=[],limitations=[],
+            ))
+
+    def test_remap_transitive_ownership_and_conflicts(self):
+        def evidence(eid, merged=()):
+            record=dict(id=eid,claim=eid,sources=[eid],status='observed')
+            if merged:
+                record['merged_records']=list(merged)
+            return record
+
+        chain=dict(evidence=[evidence('A',[evidence('B',[evidence('C')])]),
+                             evidence('X')],
+                   findings=[{'id':'F1','evidence_ids':['C']}])
+        valid=remap_evidence_references(chain,{'C':'B','B':'A'})
+        self.assertEqual(valid['findings'][0]['evidence_ids'],['A'])
+        with self.assertRaises(ValueError):
+            remap_evidence_references(chain,{'C':'B','B':'X'})
+        with self.assertRaises(ValueError):
+            remap_evidence_references(chain,{'C':'B','B':'C'})
+        with self.assertRaises(ValueError):
+            remap_evidence_references(chain,{'C':'MISSING'})
+
+        ambiguous=dict(evidence=[evidence('A',[evidence('B')]),
+                                 evidence('X',[evidence('B')])],
+                       findings=[{'id':'F1','evidence_ids':['B']}])
+        with self.assertRaises(ValueError):
+            remap_evidence_references(ambiguous,{'B':'A'})
+
+    def test_remap_all_supported_collections_is_transactional(self):
+        from copy import deepcopy
+        evidence=dict(id='A',claim='A',sources=['A'],status='observed',
+                     merged_records=[dict(id='B',claim='B',sources=['B'],
+                                          status='observed')])
+        data=dict(
+            evidence=[evidence],
+            findings=[{'evidence_ids':['B']}],
+            challenges=[{'evidence_ids':['B']}],
+            alternatives=[{'evidence_ids':['B']}],
+            open_questions=[{'evidence_ids':['B']}],
+            extension={'evidence_ids':['B'],'nested':{'keep':True}},
+        )
+        original=deepcopy(data)
+        result=remap_evidence_references(data,{'B':'A'})
+        for field in ('findings','challenges','alternatives','open_questions'):
+            self.assertEqual(result[field][0]['evidence_ids'],['A'])
+        self.assertEqual(result['extension'],data['extension'])
+        self.assertEqual(data,original)
+
+        invalid=deepcopy(data)
+        invalid['findings'][0]['evidence_ids']=['B']
+        invalid['challenges'][0]['evidence_ids']=['DANGLING']
+        original=deepcopy(invalid)
+        from validation import remap_references
+        unchanged,errors=remap_references(invalid,{'B':'A'})
+        self.assertTrue(errors)
+        self.assertEqual(unchanged,original)
+        self.assertEqual(invalid,original)
+
+    def test_cli_rejects_duplicate_json_mapping_keys(self):
+        script=Path(__file__).resolve().parents[1]/'scripts'/'structured.py'
+        payload=('{"data":{"evidence":[{"id":"A","claim":"A","sources":["A"],'
+                 '"status":"observed","merged_records":[{"id":"B","claim":"B",'
+                 '"sources":["B"],"status":"observed"}]},{"id":"C","claim":"C",'
+                 '"sources":["C"],"status":"observed"}],"findings":'
+                 '[{"evidence_ids":["B"]}]},"merge_map":{"B":"A","B":"C"}}')
+        with tempfile.TemporaryDirectory() as td:
+            path=Path(td)/'duplicate.json'
+            path.write_text(payload,encoding='utf-8')
+            result=subprocess.run([sys.executable,str(script),'remap-references',str(path)],
+                                  capture_output=True,text=True)
+            self.assertEqual(result.returncode,1)
+            self.assertEqual(json.loads(result.stdout)['error_type'],'DUPLICATE_JSON_KEY')
     def test_strict_state_rejects_malformed_references_and_coverage(self):
         evidence=[dict(id='E1',claim='test',sources=['S1'],status='observed')]
         findings=[dict(id='F1',role='SM',kind='fact',statement='test',evidence_ids=['E1'])]

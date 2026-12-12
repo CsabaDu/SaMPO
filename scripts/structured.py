@@ -9,6 +9,21 @@ ROOT = Path(__file__).resolve().parents[1]
 CONFIG = json.loads((ROOT / 'assets/configuration.json').read_text())
 ROLES = CONFIG['roles']
 ROUTES = {'business':['PM','PO','BO'], 'strategic_business':['PM','BO'], 'cybersecurity':['SA','SD','SEC'], 'flow':['RTE','SM'], 'architecture':['SA','SD'], 'implementation':['SD','JD','PO'], 'capacity':['SM','SD'], 'operations':['OP','SD'], 'quality':['QA','SD'], 'knowledge':['JD','SM'], 'documentation':['OP','QA','JD'], 'infrastructure':['IS','SA']}
+
+
+class DuplicateJSONKeyError(ValueError):
+    pass
+
+
+def _unique_json_object(pairs):
+    value = {}
+    for key, item in pairs:
+        if key in value:
+            raise DuplicateJSONKeyError()
+        value[key] = item
+    return value
+
+
 if __package__:
     from .validation import (
         validate_evidence_records, remap_references, validate_finding_coverage,
@@ -230,7 +245,8 @@ def validate_run(data):
 def main():
     p=argparse.ArgumentParser(); p.add_argument('command',choices=['route','deduplicate','validate-run','validate-state','route-detail','migrate-state','remap-references']); p.add_argument('input',type=Path); a=p.parse_args()
     try:
-        d=json.loads(a.input.read_text(encoding='utf-8'))
+        d=json.loads(a.input.read_text(encoding='utf-8'),
+                     object_pairs_hook=_unique_json_object)
         if a.command=='route': out={'roles':route(**d)}
         elif a.command=='route-detail': out=route_result(**d)
         elif a.command=='deduplicate': out=deduplicate(d)
@@ -264,6 +280,8 @@ def main():
                     'migration_status':'strict_current_valid' if d.get('version') == '1.2.2'
                     else 'historical_readable' if d.get('version') in SUPPORTED_VERSIONS else 'unknown_version'}
         print(json.dumps(out,ensure_ascii=False,indent=2)); return 1 if out.get('valid') is False else 0
+    except DuplicateJSONKeyError:
+        print(json.dumps({'valid':False,'error_type':'DUPLICATE_JSON_KEY'})); return 1
     except json.JSONDecodeError:
         print(json.dumps({'valid':False,'error_type':'MALFORMED_JSON'})); return 1
     except FileNotFoundError:
