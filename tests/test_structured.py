@@ -405,6 +405,81 @@ class Tests(unittest.TestCase):
         self.assertEqual(repeated,migrated)
         self.assertEqual(repeated_status['migration_status'],'already_current')
 
+    def test_current_migration_source_flags_match_validation_result(self):
+        current=dict(version='1.2.2',run_id='R1',date='2026-01-01',scope='test',
+                     roles=[],evidence=[],findings=[],no_findings_roles=[],
+                     challenges=[],alternatives=[],open_questions=[],limitations=[])
+        migrated,status=migrate_state(current)
+        self.assertEqual(migrated,current)
+        self.assertEqual(status['migration_status'],'already_current')
+        self.assertTrue(status['source_validated'])
+        self.assertTrue(status['target_validated'])
+
+        invalid=dict(current)
+        invalid.pop('date')
+        migrated,status=migrate_state(invalid)
+        self.assertIsNone(migrated)
+        self.assertEqual(status['migration_status'],'source_invalid')
+        self.assertFalse(status['source_validated'])
+        self.assertFalse(status['target_validated'])
+
+    def test_state_cli_distinguishes_schema_logical_unknown_and_unavailable(self):
+        script=Path(__file__).resolve().parents[1]/'scripts'/'structured.py'
+        states={
+            'schema':{'version':'1.2.2'},
+            'logical':dict(version='1.2.2',run_id='R1',date='2026-01-01',
+                           scope='test',roles=['PM'],evidence=[],findings=[],
+                           no_findings_roles=[],challenges=[],alternatives=[],
+                           open_questions=[],limitations=[]),
+            'unknown':{'version':'9.9.9'},
+        }
+        with tempfile.TemporaryDirectory() as td:
+            for name,state in states.items():
+                path=Path(td)/(name+'.json')
+                path.write_text(json.dumps(state),encoding='utf-8')
+                result=subprocess.run([sys.executable,str(script),'validate-state',str(path)],
+                                      capture_output=True,text=True)
+                self.assertEqual(result.returncode,1)
+                output=json.loads(result.stdout)
+                self.assertEqual(output['error_code'],
+                                 'SCHEMA_VALIDATION_FAILED' if name=='schema'
+                                 else 'LOGICAL_VALIDATION_FAILED' if name=='logical'
+                                 else 'UNKNOWN_VERSION')
+                self.assertNotIn('R1',result.stdout)
+            path=Path(td)/'unavailable.json'
+            path.write_text(json.dumps(states['schema']),encoding='utf-8')
+            unavailable=subprocess.run([sys.executable,'-S',str(script),
+                                        'validate-state',str(path)],
+                                       capture_output=True,text=True)
+            self.assertEqual(unavailable.returncode,1)
+            self.assertEqual(json.loads(unavailable.stdout)['error_code'],
+                             'VALIDATION_DEPENDENCY_MISSING')
+
+    def test_basic_route_api_accepts_sets_without_jsonschema(self):
+        root=Path(__file__).resolve().parents[1]
+        code=('import sys; sys.path.insert(0,sys.argv[1]); '
+              'from structured import route; '
+              'assert route("manual",manual={"QA","PM"}) == ["PM","QA"]; '
+              'assert route("selective",domains={"capacity","business"}) == '
+              '["PM","PO","SM","SD","BO"]; print("ok")')
+        result=subprocess.run([sys.executable,'-S','-c',code,
+                               str(root/'scripts')],
+                              capture_output=True,text=True)
+        self.assertEqual(result.returncode,0,result.stderr)
+        self.assertEqual(result.stdout.strip(),'ok')
+
+        with tempfile.TemporaryDirectory() as td:
+            path=Path(td)/'route.json'
+            path.write_text(json.dumps({'mode':'manual','manual':['QA']}),
+                            encoding='utf-8')
+            detailed=subprocess.run(
+                [sys.executable,'-S',str(root/'scripts'/'structured.py'),
+                 'route-detail',str(path)],
+                capture_output=True,text=True,
+            )
+            self.assertNotEqual(detailed.returncode,0)
+            self.assertIn('VALIDATION_DEPENDENCY_MISSING',detailed.stdout)
+
     def test_validate_run_preserves_schema_exception_api(self):
         import jsonschema
         with self.assertRaises(jsonschema.ValidationError):
@@ -445,6 +520,47 @@ class Tests(unittest.TestCase):
         trace=route_result('selective',domains=['capacity'])
         trace['roles']=['QA']
         with self.assertRaises(ValueError): validate_routing_result(trace)
+
+    def test_routing_result_rejects_unproducible_traces(self):
+        from structured import validate_routing_result
+
+        manual=route_result('manual',manual=['QA'])
+        manual['roles']=[]
+        for decision in manual['decisions']:
+            decision['selected']=False
+            decision['reason_codes']=['not_manually_selected']
+        with self.assertRaises(ValueError):
+            validate_routing_result(manual)
+
+        selective=route_result('selective',domains=['capacity'])
+        selective['domains']=[]
+        selective['roles']=[]
+        for decision in selective['decisions']:
+            decision['selected']=False
+            decision.pop('matching_domains',None)
+            decision['reason_codes']=['no_matching_rule']
+        with self.assertRaises(ValueError):
+            validate_routing_result(selective)
+
+        nonselective=route_result('full')
+        nonselective['domains']=['capacity']
+        for decision in nonselective['decisions']:
+            if decision['role'] in ('SM','SD'):
+                decision['matching_domains']=['capacity']
+        with self.assertRaises(ValueError):
+            validate_routing_result(nonselective)
+
+        mismatched=route_result('selective',domains=['capacity'])
+        next(d for d in mismatched['decisions'] if d['role']=='SM')[
+            'matching_domains']=['business']
+        with self.assertRaises(ValueError):
+            validate_routing_result(mismatched)
+
+        mismatched=route_result('selective',domains=['capacity'])
+        next(d for d in mismatched['decisions'] if d['role']=='SM')[
+            'reason_codes']=['counter_perspective']
+        with self.assertRaises(ValueError):
+            validate_routing_result(mismatched)
     def test_exhaustive_routing_subsets_preserve_baseline_contract(self):
         baseline_routes={
             'business':['PM','PO','BO'],

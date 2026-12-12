@@ -38,31 +38,37 @@ else:
     from migration import SUPPORTED_VERSIONS, migrate_state
 
 
-def route_result(mode, domains=(), manual=(), affected=(), counter=()):
-    """Return one deterministic routing decision per configured role."""
+def _routing_plan(mode, domains, manual, affected, counter):
     if not isinstance(mode, str):
         raise ValueError('Invalid mode')
     if mode not in ('full', 'context', 'manual', 'selective'):
         raise ValueError('Unknown mode')
+
+    def normalized(name, value):
+        if not isinstance(value, (list, tuple, set, frozenset)):
+            raise ValueError('Invalid ' + name)
+        if any(not isinstance(item, str) for item in value):
+            raise ValueError('Invalid ' + name)
+        return sorted(value) if isinstance(value, (set, frozenset)) else list(value)
+
     active_inputs = {
         'selective': (('domains', domains), ('affected', affected), ('counter', counter)),
         'manual': (('manual', manual),),
         'full': (),
         'context': (),
     }[mode]
+    normalized_inputs = {}
     for name, value in active_inputs:
-        if not isinstance(value, (list, tuple)):
-            raise ValueError('Invalid ' + name)
-        if any(not isinstance(item, str) for item in value):
-            raise ValueError('Invalid ' + name)
+        normalized_inputs[name] = normalized(name, value)
 
-    domain_set = set(domains) if mode == 'selective' else set()
+    domain_values = normalized_inputs.get('domains', [])
+    domain_set = set(domain_values)
     unknown_domains = domain_set - set(ROUTES)
     if unknown_domains:
         raise ValueError('Unknown domain')
-    manual_set = set(manual) if mode == 'manual' else set()
-    affected_set = set(affected) if mode == 'selective' else set()
-    counter_set = set(counter) if mode == 'selective' else set()
+    manual_set = set(normalized_inputs.get('manual', []))
+    affected_set = set(normalized_inputs.get('affected', []))
+    counter_set = set(normalized_inputs.get('counter', []))
     if manual_set - set(ROLES):
         raise ValueError('Unknown role')
     if affected_set - set(ROLES):
@@ -70,16 +76,14 @@ def route_result(mode, domains=(), manual=(), affected=(), counter=()):
     if counter_set - set(ROLES):
         raise ValueError('Unknown role')
 
-    decisions = []
     selected_set = set()
     domain_by_role = {}
-
     if mode == 'full':
         selected_set = set(ROLES)
     elif mode == 'manual':
         selected_set = manual_set
     elif mode == 'selective':
-        for domain in domains:
+        for domain in domain_values:
             for role in ROUTES[domain]:
                 domain_by_role.setdefault(role, []).append(domain)
         selected_set |= set(domain_by_role)
@@ -90,6 +94,17 @@ def route_result(mode, domains=(), manual=(), affected=(), counter=()):
     if mode == 'selective' and not selected_set:
         raise ValueError('Invalid or empty role selection')
 
+    return (mode, domain_set, manual_set, affected_set, counter_set,
+            selected_set, domain_by_role)
+
+
+def route_result(mode, domains=(), manual=(), affected=(), counter=()):
+    """Return one deterministic routing decision per configured role."""
+    (mode, domain_set, manual_set, affected_set, counter_set,
+     selected_set, domain_by_role) = _routing_plan(
+        mode, domains, manual, affected, counter
+    )
+    decisions = []
     for role in ROLES:
         if mode == 'full':
             reasons = ['full_mode']
@@ -122,8 +137,12 @@ def route_result(mode, domains=(), manual=(), affected=(), counter=()):
     validate_routing_result(result, manual_set, affected_set, counter_set)
     return result
 
+
 def route(mode, domains=(), manual=(), affected=(), counter=()):
-    return route_result(mode, domains, manual, affected, counter)['roles']
+    """Return selected roles without requiring optional detailed-trace validation."""
+    plan = _routing_plan(mode, domains, manual, affected, counter)
+    selected_set = plan[5]
+    return [role for role in ROLES if role in selected_set]
 
 
 def validate_routing_result(result, manual=(), affected=(), counter=()):
@@ -133,6 +152,8 @@ def validate_routing_result(result, manual=(), affected=(), counter=()):
         raise ValueError('Invalid routing mode')
     if any(domain not in ROUTES for domain in result['domains']):
         raise ValueError('Invalid routing domain')
+    if result['mode'] != 'selective' and result['domains']:
+        raise ValueError('Nonselective routing cannot claim matched domains')
     for values in (manual, affected, counter):
         if not isinstance(values, (set, list, tuple)) or any(not isinstance(value, str) for value in values):
             raise ValueError('Invalid routing inputs')
@@ -141,6 +162,12 @@ def validate_routing_result(result, manual=(), affected=(), counter=()):
     manual = set(manual) if result['mode'] == 'manual' else set()
     affected = set(affected) if result['mode'] == 'selective' else set()
     counter = set(counter) if result['mode'] == 'selective' else set()
+    if result['mode'] == 'manual' and not manual:
+        raise ValueError('Manual routing selection is empty')
+    if result['mode'] == 'selective' and not (
+        result['domains'] or affected or counter
+    ):
+        raise ValueError('Selective routing selection is empty')
     if [decision['role'] for decision in result['decisions']] != ROLES:
         raise ValueError('Invalid routing decision order')
     if result['roles'] != [decision['role'] for decision in result['decisions'] if decision['selected']]:
@@ -232,6 +259,14 @@ def validate_state(state):
         raise ValueError('Unknown state version')
     return validate_current_state(state)
 
+
+def _validation_diagnostic_code(exc):
+    import jsonschema
+    if isinstance(exc, jsonschema.ValidationError):
+        return 'SCHEMA_VALIDATION_FAILED'
+    return 'LOGICAL_VALIDATION_FAILED'
+
+
 def validate_run(data):
     validate_run_schema(data)
     evidence=data['evidence']
@@ -262,23 +297,30 @@ def main():
         else:
             if not isinstance(d,dict):
                 raise ValueError('Invalid state')
-            validation_level = 'strict_current' if d.get('version') == '1.2.2' else 'historical_compatibility'
-            try:
-                valid=validate_state(d)
-            except ImportError:
-                out={'valid':False,'validation_level':'unavailable',
-                    'migration_status':'validation_unavailable',
-                    'error_type':'VALIDATION_DEPENDENCY_MISSING'}
-            except Exception:
-                out={'valid':False,'validation_level':validation_level,
-                    'migration_status':('strict_validation_failed' if d.get('version') == '1.2.2'
-                                        else 'historical_validation_failed' if d.get('version') in SUPPORTED_VERSIONS
-                                        else 'unknown_version'),
-                    'error_type':'LOGICAL_VALIDATION_ERROR'}
+            version=d.get('version')
+            if version != '1.2.2' and version not in SUPPORTED_VERSIONS:
+                out={'valid':False,'validation_level':'unknown_version',
+                    'migration_status':'unknown_version',
+                    'error_type':'UNKNOWN_VERSION','error_code':'UNKNOWN_VERSION'}
             else:
-                out={'valid':valid,'validation_level':validation_level,
-                    'migration_status':'strict_current_valid' if d.get('version') == '1.2.2'
-                    else 'historical_readable' if d.get('version') in SUPPORTED_VERSIONS else 'unknown_version'}
+                validation_level = 'strict_current' if version == '1.2.2' else 'historical_compatibility'
+                try:
+                    valid=validate_state(d)
+                except ImportError:
+                    out={'valid':False,'validation_level':'unavailable',
+                        'migration_status':'validation_unavailable',
+                        'error_type':'VALIDATION_DEPENDENCY_MISSING',
+                        'error_code':'VALIDATION_DEPENDENCY_MISSING'}
+                except Exception as exc:
+                    diagnostic=_validation_diagnostic_code(exc)
+                    out={'valid':False,'validation_level':validation_level,
+                        'migration_status':('strict_validation_failed' if version == '1.2.2'
+                                            else 'historical_validation_failed'),
+                        'error_type':diagnostic,'error_code':diagnostic}
+                else:
+                    out={'valid':valid,'validation_level':validation_level,
+                        'migration_status':'strict_current_valid' if version == '1.2.2'
+                        else 'historical_readable'}
         print(json.dumps(out,ensure_ascii=False,indent=2)); return 1 if out.get('valid') is False else 0
     except DuplicateJSONKeyError:
         print(json.dumps({'valid':False,'error_type':'DUPLICATE_JSON_KEY'})); return 1

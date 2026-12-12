@@ -65,8 +65,8 @@ def migrate_state(state):
         except Exception as exc:
             return None, {
                 "validation_level": "strict_current",
-                "migration_status": "target_invalid",
-                "source_validated": True,
+                "migration_status": "source_invalid",
+                "source_validated": False,
                 "target_validated": False,
                 "errors": [_safe_error(exc)],
             }
