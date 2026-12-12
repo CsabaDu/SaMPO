@@ -1,9 +1,9 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "type": "object",
-  "required": ["version","run_id","date","scope","roles","evidence","findings","challenges","alternatives","open_questions","limitations"],
+  "required": ["version","run_id","date","scope","roles","evidence","findings","no_findings_roles","challenges","alternatives","open_questions","limitations"],
   "properties": {
-    "version": {"enum": ["1.0.0","1.1.0","1.1.2","1.2.0","1.2.1","1.2.2"]},
+    "version": {"const": "1.2.2"},
     "run_id": {"type": "string", "minLength": 1, "pattern": "\\S"},
     "date": {"type": "string", "format": "date"},
     "scope": {"type": "string", "minLength": 1, "pattern": "\\S"},
@@ -15,15 +15,5 @@
     "open_questions": {"type": "array", "items": {"type": "object"}},
     "limitations": {"type": "array", "items": {"type": "string"}},
     "no_findings_roles": {"type": "array", "uniqueItems": true, "items": {"enum": ["RTE","PM","SA","PO","SM","SD","JD","OP","QA","IS","BO","SEC"]}}
-  },
-  "allOf": [
-    {
-      "if": {"properties": {"version": {"enum": ["1.0.0","1.1.0","1.1.2","1.2.0"]}}},
-      "then": {"properties": {"roles": {"items": {"not": {"enum": ["BO","SEC"]}}}}}
-    },
-    {
-      "if": {"properties": {"version": {"enum": ["1.2.2"]}}},
-      "then": {"required": ["no_findings_roles"]}
-    }
-  ]
+  }
 }

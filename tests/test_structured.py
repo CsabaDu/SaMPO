@@ -9,9 +9,17 @@ class Tests(unittest.TestCase):
         root = Path(__file__).resolve().parents[1]
         result = subprocess.run(
             [sys.executable, '-I', '-c',
-             'import sys; sys.path.insert(0, sys.argv[1]); '
-             'from scripts.structured import route; '
-             'assert route("manual", manual=["QA"]) == ["QA"]',
+             'import sys\n'
+             'sys.path.insert(0, sys.argv[1])\n'
+             'import jsonschema\n'
+             'from scripts.structured import route, validate_run\n'
+             'assert route("manual", manual=["QA"]) == ["QA"]\n'
+             'try:\n'
+             '    validate_run({})\n'
+             'except jsonschema.ValidationError:\n'
+             '    pass\n'
+             'else:\n'
+             '    raise AssertionError("schema exception was suppressed")\n',
              str(root)],
             capture_output=True, text=True,
         )
@@ -269,7 +277,8 @@ class Tests(unittest.TestCase):
                    findings=[dict(id='F1',role='PM',kind='recommendation',
                                   statement='supported historical finding',
                                   evidence_ids=[])],
-                   challenges=[],alternatives=[],open_questions=[],limitations=[])
+                   challenges=[],alternatives=[],open_questions=[],limitations=[],
+                   extension={'source':'synthetic'})
         original=__import__('copy').deepcopy(state)
         migrated,status=migrate_state(state)
         self.assertEqual(status['migration_status'],'migrated_and_strict_valid')
@@ -278,6 +287,8 @@ class Tests(unittest.TestCase):
         self.assertEqual(migrated['version'],'1.2.2')
         self.assertEqual(migrated['migration_provenance']['source_version'],'1.2.1')
         self.assertEqual(migrated['no_findings_roles'],[])
+        self.assertEqual(migrated['extension'],{'source':'synthetic'})
+        self.assertTrue(validate_state(migrated))
         self.assertEqual(state,original)
         repeated,repeated_status=migrate_state(migrated)
         self.assertEqual(repeated,migrated)
