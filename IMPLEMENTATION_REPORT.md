@@ -63,7 +63,7 @@
 | AC-R routing trace and persona preservation | PASS |
 | Mandatory automated negative/CLI/integration matrix | PASS with synthetic fixtures |
 | Historical 1.0.0 through 1.2.1 compatibility | PASS for executable fixtures |
-| Clean ZIP extraction and extracted suite | PENDING packaging step |
+| Clean ZIP extraction and extracted suite | PASS; 17 tests passed after fresh extraction |
 | Separate installed-skill live behavioral gate | NOT RUN; host installation not performed |
 
 ## Historical compatibility
@@ -79,7 +79,8 @@
 - The uploaded 1.2.1 ZIP could not be revalidated because it was not present.
 
 ## Release candidate
-- Package SHA-256: to be filled after packaging.
+- Package: `skill_SaMPO_1_2_2.zip`
+- Package SHA-256: `a328a2f4512482914d5bfc3e78781baa1d8c8749daeba93cd771115224607de4`
 - No release is tagged or published.
 
 ## Rollback
