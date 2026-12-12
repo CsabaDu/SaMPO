@@ -3,50 +3,24 @@ import argparse
 import json
 from pathlib import Path
 import copy
+from functools import lru_cache
 
 ROOT = Path(__file__).resolve().parents[1]
 CONFIG = json.loads((ROOT / 'assets/configuration.json').read_text())
 ROLES = CONFIG['roles']
 ROUTES = {'business':['PM','PO','BO'], 'strategic_business':['PM','BO'], 'cybersecurity':['SA','SD','SEC'], 'flow':['RTE','SM'], 'architecture':['SA','SD'], 'implementation':['SD','JD','PO'], 'capacity':['SM','SD'], 'operations':['OP','SD'], 'quality':['QA','SD'], 'knowledge':['JD','SM'], 'documentation':['OP','QA','JD'], 'infrastructure':['IS','SA']}
 if __package__:
-    from .validation import validate_evidence_records, remap_references, validate_remap_mapping
-    from .migration import SUPPORTED_VERSIONS, PERSONA_LIMITED_VERSIONS, migration_status, migrate_state
+    from .validation import (
+        validate_evidence_records, remap_references, validate_finding_coverage,
+        validate_historical_state, validate_current_state, validate_run_schema,
+    )
+    from .migration import SUPPORTED_VERSIONS, migrate_state
 else:
-    from validation import validate_evidence_records, remap_references, validate_remap_mapping
-    from migration import SUPPORTED_VERSIONS, PERSONA_LIMITED_VERSIONS, migration_status, migrate_state
-
-
-ROUTING_CODES = {
-    'domain_match', 'affected_practitioner', 'counter_perspective',
-    'manual_selection', 'full_mode', 'context_only', 'no_matching_rule',
-    'not_manually_selected'
-}
-
-
-def _sanitize_issue(code, path):
-    return {'code': code, 'path': path}
-
-
-def _schema_errors(instance, schema_name):
-    """Validate against bundled Draft 2020-12 schemas without network resolution."""
-    try:
-        import jsonschema
-        from jsonschema.validators import validator_for
-        schema = json.loads((ROOT/'assets'/schema_name).read_text(encoding='utf-8'))
-        jsonschema.Draft202012Validator.check_schema(schema)
-        cls = validator_for(schema)
-        cls.check_schema(schema)
-        errors = []
-        for error in cls(schema).iter_errors(instance):
-            parts = []
-            for part in list(error.absolute_path):
-                parts.append(str(part))
-            errors.append(_sanitize_issue('SCHEMA_' + error.validator.upper().replace('-', '_'), '/'.join(parts) or '$'))
-        return errors
-    except ImportError:
-        return [_sanitize_issue('VALIDATION_DEPENDENCY_MISSING', '$')]
-    except Exception:
-        return [_sanitize_issue('SCHEMA_VALIDATION_ERROR', '$')]
+    from validation import (
+        validate_evidence_records, remap_references, validate_finding_coverage,
+        validate_historical_state, validate_current_state, validate_run_schema,
+    )
+    from migration import SUPPORTED_VERSIONS, migrate_state
 
 
 def route_result(mode, domains=(), manual=(), affected=(), counter=()):
@@ -55,7 +29,13 @@ def route_result(mode, domains=(), manual=(), affected=(), counter=()):
         raise ValueError('Invalid mode')
     if mode not in ('full', 'context', 'manual', 'selective'):
         raise ValueError('Unknown mode')
-    for name, value in (('domains', domains), ('manual', manual), ('affected', affected), ('counter', counter)):
+    active_inputs = {
+        'selective': (('domains', domains), ('affected', affected), ('counter', counter)),
+        'manual': (('manual', manual),),
+        'full': (),
+        'context': (),
+    }[mode]
+    for name, value in active_inputs:
         if not isinstance(value, (list, tuple)):
             raise ValueError('Invalid ' + name)
         if any(not isinstance(item, str) for item in value):
@@ -77,7 +57,6 @@ def route_result(mode, domains=(), manual=(), affected=(), counter=()):
 
     decisions = []
     selected_set = set()
-    reasons_by_role = {}
     domain_by_role = {}
 
     if mode == 'full':
@@ -113,19 +92,82 @@ def route_result(mode, domains=(), manual=(), affected=(), counter=()):
                 reasons.append('counter_perspective')
             if not reasons:
                 reasons.append('no_matching_rule')
-        reasons_by_role[role] = reasons
         entry = {'role': role, 'selected': role in selected_set, 'reason_codes': reasons}
         if role in domain_by_role:
             entry['matching_domains'] = sorted(set(domain_by_role[role]))
         decisions.append(entry)
 
     roles = [entry['role'] for entry in decisions if entry['selected']]
-    return {'mode': mode, 'domains': sorted(set(domains)), 'roles': roles, 'decisions': decisions}
+    result = {
+        'mode': mode,
+        'domains': sorted(domain_set),
+        'roles': roles,
+        'decisions': decisions,
+    }
+    validate_routing_result(result, manual_set, affected_set, counter_set)
+    return result
 
 def route(mode, domains=(), manual=(), affected=(), counter=()):
-    if mode == 'full': return ROLES[:]
-    if mode == 'context': return []
     return route_result(mode, domains, manual, affected, counter)['roles']
+
+
+def validate_routing_result(result, manual=(), affected=(), counter=()):
+    """Verify decision uniqueness, order, role list and explanations against active inputs."""
+    _routing_validator().validate(result)
+    if result['mode'] not in ('selective', 'full', 'manual', 'context'):
+        raise ValueError('Invalid routing mode')
+    if any(domain not in ROUTES for domain in result['domains']):
+        raise ValueError('Invalid routing domain')
+    for values in (manual, affected, counter):
+        if not isinstance(values, (set, list, tuple)) or any(not isinstance(value, str) for value in values):
+            raise ValueError('Invalid routing inputs')
+        if set(values) - set(ROLES):
+            raise ValueError('Invalid routing role')
+    manual = set(manual) if result['mode'] == 'manual' else set()
+    affected = set(affected) if result['mode'] == 'selective' else set()
+    counter = set(counter) if result['mode'] == 'selective' else set()
+    if [decision['role'] for decision in result['decisions']] != ROLES:
+        raise ValueError('Invalid routing decision order')
+    if result['roles'] != [decision['role'] for decision in result['decisions'] if decision['selected']]:
+        raise ValueError('Routing role list mismatch')
+
+    mode, domains = result['mode'], set(result['domains'])
+    manual, affected, counter = set(manual), set(affected), set(counter)
+    for decision in result['decisions']:
+        role = decision['role']
+        matching = sorted(domain for domain in domains if role in ROUTES[domain])
+        expected_domains = matching if matching else None
+        if decision.get('matching_domains') != expected_domains:
+            raise ValueError('Routing domain trace mismatch')
+        if mode == 'full':
+            reasons, selected = ['full_mode'], True
+        elif mode == 'context':
+            reasons, selected = ['context_only'], False
+        elif mode == 'manual':
+            selected = role in manual
+            reasons = ['manual_selection'] if selected else ['not_manually_selected']
+        else:
+            reasons = []
+            if matching:
+                reasons.append('domain_match')
+            if role in affected:
+                reasons.append('affected_practitioner')
+            if role in counter:
+                reasons.append('counter_perspective')
+            if not reasons:
+                reasons.append('no_matching_rule')
+            selected = bool(matching or role in affected or role in counter)
+        if decision['reason_codes'] != reasons or decision['selected'] != selected:
+            raise ValueError('Routing reason mismatch')
+    return True
+
+
+@lru_cache(maxsize=1)
+def _routing_validator():
+    import jsonschema
+    schema = json.loads((ROOT/'assets/routing-result-schema.json').read_text(encoding='utf-8'))
+    jsonschema.Draft202012Validator.check_schema(schema)
+    return jsonschema.Draft202012Validator(schema)
 
 def deduplicate(records):
     if not isinstance(records, list):
@@ -157,11 +199,9 @@ def deduplicate(records):
 
 
 def remap_evidence_references(data, merge_map):
-    surviving_ids = {e['id'] for e in data.get('evidence', []) if isinstance(e, dict) and isinstance(e.get('id'), str)}
-    resolved, errors = validate_remap_mapping(merge_map, surviving_ids)
-    if errors:
-        raise ValueError('Invalid evidence remap')
-    rewritten, remap_errors = remap_references(copy.deepcopy(data), resolved or {})
+    if not isinstance(data, dict):
+        raise ValueError('Invalid evidence data')
+    rewritten, remap_errors = remap_references(data, merge_map)
     if remap_errors:
         raise ValueError('Invalid evidence reference')
     return rewritten
@@ -171,144 +211,19 @@ def validate_state(state):
     if not isinstance(state, dict):
         raise ValueError('Invalid state')
     version = state.get('version')
-    if version not in SUPPORTED_VERSIONS and version != '1.2.2':
+    if version in SUPPORTED_VERSIONS:
+        return validate_historical_state(state)
+    if version != '1.2.2':
         raise ValueError('Unknown state version')
-    import jsonschema
-    schema = json.loads((ROOT/'assets/analysis-state-schema.json').read_text(encoding='utf-8'))
-    jsonschema.Draft202012Validator.check_schema(schema)
-    cls = jsonschema.validators.validator_for(schema)
-    cls.check_schema(schema)
-    cls(schema).validate(state)
-
-    if version not in SUPPORTED_VERSIONS:
-        evidence_errors = validate_evidence_records(state.get('evidence', []))
-        if evidence_errors:
-            raise ValueError('Invalid evidence')
-        _validate_strict_state(state)
-        return True
-    # Historical readability is deliberately less strict than strict 1.2.1/1.2.2 exports.
-    if version in PERSONA_LIMITED_VERSIONS:
-        disallowed = set(state.get('roles', [])) & {'BO', 'SEC'}
-        if disallowed:
-            raise ValueError('Invalid historical role')
-    return True
-
-
-def _validate_strict_state(state):
-    for field in ('run_id', 'scope'):
-        value = state.get(field)
-        if not isinstance(value, str) or not value.strip():
-            raise ValueError('Invalid state metadata')
-    date = state.get('date')
-    if not isinstance(date, str):
-        raise ValueError('Invalid state date')
-    try:
-        from datetime import datetime
-        datetime.strptime(date, '%Y-%m-%d')
-    except Exception:
-        raise ValueError('Invalid state date')
-    evidence_errors = validate_evidence_records(state.get('evidence', []))
-    if evidence_errors:
-        raise ValueError('Invalid evidence')
-    _validate_findings_and_coverage(
-        state.get('roles', []),
-        state.get('evidence', []),
-        state.get('findings', []),
-        state.get('no_findings_roles', [])
-    )
-    _validate_structural_references(state)
-
-
-def _validate_findings_and_coverage(roles, evidence, findings, no_findings):
-    if not isinstance(roles, list) or not isinstance(findings, list) or not isinstance(no_findings, list):
-        raise ValueError('Invalid run structure')
-    if any(role not in ROLES for role in roles):
-        raise ValueError('Invalid role')
-    if len(set(roles)) != len(roles):
-        raise ValueError('Duplicate role')
-    evidence_ids = {record['id'] for record in evidence if isinstance(record, dict) and isinstance(record.get('id'), str)}
-    finding_ids = set()
-    finding_roles = set()
-    for finding in findings:
-        if not isinstance(finding, dict):
-            raise ValueError('Invalid finding')
-        fid = finding.get('id')
-        if not isinstance(fid, str) or not fid.strip() or fid in finding_ids:
-            raise ValueError('Invalid finding ID')
-        finding_ids.add(fid)
-        role = finding.get('role')
-        kind = finding.get('kind')
-        statement = finding.get('statement')
-        refs = finding.get('evidence_ids')
-        if role not in ROLES or role not in roles:
-            raise ValueError('Invalid finding role')
-        if kind not in {'fact', 'reported', 'inference', 'hypothesis', 'recommendation'}:
-            raise ValueError('Invalid finding kind')
-        if not isinstance(statement, str) or not statement.strip():
-            raise ValueError('Invalid finding statement')
-        if not isinstance(refs, list) or len(set(refs)) != len(refs):
-            raise ValueError('Invalid evidence references')
-        if any(not isinstance(ref, str) or not ref.strip() or ref not in evidence_ids for ref in refs):
-            raise ValueError('Dangling evidence reference')
-        if kind in ('fact', 'reported', 'inference') and not refs:
-            raise ValueError('Missing evidence')
-        finding_roles.add(role)
-    if len(set(no_findings)) != len(no_findings):
-        raise ValueError('Duplicate no-findings role')
-    if any(role not in ROLES or role not in roles for role in no_findings):
-        raise ValueError('Invalid no-findings role')
-    if finding_roles & set(no_findings):
-        raise ValueError('Contradictory role coverage')
-    if finding_roles | set(no_findings) != set(roles):
-        raise ValueError('Role coverage mismatch')
-
-
-def _validate_structural_references(state):
-    evidence_ids = {record['id'] for record in state.get('evidence', []) if isinstance(record, dict)}
-    finding_ids = {finding['id'] for finding in state.get('findings', []) if isinstance(finding, dict)}
-    for collection_name in ('challenges', 'alternatives', 'open_questions'):
-        collection = state.get(collection_name)
-        if not isinstance(collection, list):
-            raise ValueError('Invalid state collection')
-        for item in collection:
-            if not isinstance(item, dict):
-                raise ValueError('Invalid state item')
-            for key in ('evidence_ids', 'finding_ids'):
-                if key in item:
-                    refs = item[key]
-                    if not isinstance(refs, list):
-                        raise ValueError('Invalid state references')
-                    if len(set(refs)) != len(refs):
-                        raise ValueError('Duplicate state references')
-                    known = evidence_ids if key == 'evidence_ids' else finding_ids
-                    if any(ref not in known for ref in refs):
-                        raise ValueError('Dangling state reference')
+    return validate_current_state(state)
 
 def validate_run(data):
-    import jsonschema
-    schema_errors = _schema_errors(data, 'structured-run-schema.json')
-    if schema_errors:
-        return {'valid':False,'errors':[e['code'] for e in schema_errors],'checks':'structural only',
-                'validation_level':'strict','migration_status':'not_applicable'}
-    errors=[]
-    evidence=data['evidence']; findings=data['findings']; roles=data['roles']
-    evidence_errors=validate_evidence_records(evidence)
-    if evidence_errors:
-        errors.extend([e['code'] for e in evidence_errors])
-    eids={e['id'] for e in evidence}; fids={f['id'] for f in findings}
-    if len(eids)!=len(evidence): errors.append('DUPLICATE_EVIDENCE_ID')
-    if len(fids)!=len(findings): errors.append('DUPLICATE_FINDING_ID')
-    if set(roles)!={f['role'] for f in findings}|set(data['no_findings_roles']): errors.append('ROLE_COVERAGE_MISMATCH')
-    if {f['role'] for f in findings}&set(data['no_findings_roles']): errors.append('CONTRADICTORY_ROLE_COVERAGE')
-    for f in findings:
-        if not isinstance(f.get('evidence_ids'),list):
-            errors.append('INVALID_EVIDENCE_REFERENCES')
-        elif len(set(f['evidence_ids']))!=len(f['evidence_ids']):
-            errors.append('DUPLICATE_EVIDENCE_REFERENCE')
-        elif not set(f['evidence_ids'])<=eids:
-            errors.append('DANGLING_EVIDENCE_REFERENCE')
-        if f['kind'] in ('fact','reported','inference') and not f['evidence_ids']: errors.append('MISSING_EVIDENCE')
-        if f['role'] not in roles: errors.append('INACTIVE_FINDING_ROLE')
+    validate_run_schema(data)
+    evidence=data['evidence']
+    errors=[issue['code'] for issue in validate_evidence_records(evidence)]
+    errors.extend(validate_finding_coverage(
+        data['roles'], evidence, data['findings'], data['no_findings_roles']
+    ))
     return {'valid':not errors,'errors':sorted(set(errors)),'checks':'structural only',
             'validation_level':'strict','migration_status':'not_applicable'}
 
@@ -317,11 +232,7 @@ def main():
     try:
         d=json.loads(a.input.read_text(encoding='utf-8'))
         if a.command=='route': out={'roles':route(**d)}
-        elif a.command=='route-detail':
-            out=route_result(**d)
-            routing_errors=_schema_errors(out,'routing-result-schema.json')
-            if routing_errors:
-                raise ValueError('Invalid routing result')
+        elif a.command=='route-detail': out=route_result(**d)
         elif a.command=='deduplicate': out=deduplicate(d)
         elif a.command=='remap-references':
             if not isinstance(d,dict) or 'data' not in d or 'merge_map' not in d:
@@ -330,20 +241,28 @@ def main():
         elif a.command=='validate-run': out=validate_run(d)
         elif a.command=='migrate-state':
             migrated,status=migrate_state(d)
-            out={'migrated':migrated,'status':status}
+            out={'valid':status.get('target_validated') is True,
+                 'migrated':migrated,'status':status}
         else:
             if not isinstance(d,dict):
                 raise ValueError('Invalid state')
+            validation_level = 'strict_current' if d.get('version') == '1.2.2' else 'historical_compatibility'
             try:
                 valid=validate_state(d)
+            except ImportError:
+                out={'valid':False,'validation_level':'unavailable',
+                    'migration_status':'validation_unavailable',
+                    'error_type':'VALIDATION_DEPENDENCY_MISSING'}
             except Exception:
-                out={'valid':False,'validation_level':'strict' if d.get('version') in ('1.2.1','1.2.2') else 'legacy',
-                    'migration_status':migration_status(d),
+                out={'valid':False,'validation_level':validation_level,
+                    'migration_status':('strict_validation_failed' if d.get('version') == '1.2.2'
+                                        else 'historical_validation_failed' if d.get('version') in SUPPORTED_VERSIONS
+                                        else 'unknown_version'),
                     'error_type':'LOGICAL_VALIDATION_ERROR'}
             else:
-                out={'valid':valid,'validation_level':'strict' if d.get('version') in ('1.2.1','1.2.2') else 'legacy',
-                    'migration_status':'ready_for_strict_review' if d.get('version')=='1.2.2' else
-                    ('historical_readable' if d.get('version') in SUPPORTED_VERSIONS else 'unknown_version')}
+                out={'valid':valid,'validation_level':validation_level,
+                    'migration_status':'strict_current_valid' if d.get('version') == '1.2.2'
+                    else 'historical_readable' if d.get('version') in SUPPORTED_VERSIONS else 'unknown_version'}
         print(json.dumps(out,ensure_ascii=False,indent=2)); return 1 if out.get('valid') is False else 0
     except json.JSONDecodeError:
         print(json.dumps({'valid':False,'error_type':'MALFORMED_JSON'})); return 1

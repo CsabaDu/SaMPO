@@ -1,10 +1,12 @@
 """Shared structural validation for SaMPO evidence and references."""
 import copy
+import json
+from pathlib import Path
 
+ROOT = Path(__file__).resolve().parents[1]
 
 EVIDENCE_STATUSES = {"observed", "reported", "inferred", "hypothesis", "superseded", "conflicted"}
 FINDING_KINDS = {"fact", "reported", "inference", "hypothesis", "recommendation"}
-KNOWN_EVIDENCE_REFERENCE_FIELDS = ("evidence_ids",)
 
 
 def _issue(code, path):
@@ -22,7 +24,6 @@ def validate_evidence_records(records, base="evidence"):
     errors = []
     if not isinstance(records, list):
         return [_issue("INVALID_TYPE", base)]
-    active_ids = set()
     all_ids = set()
 
     seen_objects = set()
@@ -56,7 +57,7 @@ def validate_evidence_records(records, base="evidence"):
                 if not isinstance(source, str) or not source.strip():
                     errors.append(_issue("INVALID_SOURCE", _path(index_path, "sources", i)))
         status = record.get("status")
-        if status not in EVIDENCE_STATUSES:
+        if not isinstance(status, str) or status not in EVIDENCE_STATUSES:
             errors.append(_issue("INVALID_STATUS", _path(index_path, "status")))
 
         if "origins" in record:
@@ -82,76 +83,50 @@ def validate_evidence_records(records, base="evidence"):
 
     for i, record in enumerate(records):
         walk(record, _path(base, i))
-    active_ids = all_ids
     return errors
 
 
-def deduplicate_validation(records):
-    """Validate records before exact deduplication."""
-    return validate_evidence_records(records)
-
-
 def remap_references(value, merge_map):
-    """Resolve a merge_map into known evidence reference fields without text rewriting."""
+    """Remap references in supported finding and review-item collections."""
     resolved = copy.deepcopy(value)
+    evidence_ids = {
+        record["id"] for record in resolved.get("evidence", [])
+        if isinstance(record, dict) and isinstance(record.get("id"), str)
+    } if isinstance(resolved, dict) else set()
+    flattened, errors = validate_remap_mapping(merge_map, evidence_ids)
+    if errors:
+        return resolved, errors
 
-    def resolve_one(source):
-        seen = set()
-        current = source
-        while current in merge_map:
-            if current in seen:
-                return None, "CYCLIC_REMAP"
-            seen.add(current)
-            targets = merge_map[current]
-            if not isinstance(targets, str) or not targets:
-                return None, "INVALID_REMAP_TARGET"
-            current = targets
-        return current, None
-
-    for source in merge_map:
-        if not isinstance(source, str) or not isinstance(merge_map[source], str):
-            return resolved, [{"code": "INVALID_REMAP_TARGET", "path": "merge_map"}]
-
-    def rewrite(node, path=""):
-        errors = []
-        if isinstance(node, dict):
-            for key, child in list(node.items()):
-                child_path = _path(path, key)
-                if key in KNOWN_EVIDENCE_REFERENCE_FIELDS:
-                    if not isinstance(child, list):
-                        errors.append(_issue("INVALID_REFERENCE_LIST", child_path))
-                        continue
-                    rewritten, out_errors = [], []
-                    seen_refs = set()
-                    for i, ref in enumerate(child):
-                        if not isinstance(ref, str) or not ref.strip():
-                            out_errors.append(_issue("INVALID_REFERENCE", _path(child_path, i)))
-                            continue
-                        target, error = resolve_one(ref)
-                        if error:
-                            out_errors.append(_issue(error, _path(child_path, i)))
-                        elif target not in seen_refs:
-                            seen_refs.add(target)
-                            rewritten.append(target)
-                    node[key] = rewritten
-                    errors.extend(out_errors)
-                else:
-                    errors.extend(rewrite(child, child_path))
-        elif isinstance(node, list):
-            for i, child in enumerate(node):
-                errors.extend(rewrite(child, _path(path, i)))
-        return errors
-
-    errors = rewrite(resolved)
-    # A merge_map target must exist in the rewritten data or be a known surviving ID.
-    evidence_ids = set()
-    for evidence in resolved.get("evidence", []) if isinstance(resolved, dict) else []:
-        if isinstance(evidence, dict) and isinstance(evidence.get("id"), str):
-            evidence_ids.add(evidence["id"])
-    for source, target in merge_map.items():
-        if source not in evidence_ids and target not in evidence_ids:
-            # Missing targets are checked against the containing evidence set when possible.
-            pass
+    reference_collections = ("findings", "challenges", "alternatives", "open_questions")
+    for collection_name in reference_collections:
+        collection = resolved.get(collection_name, []) if isinstance(resolved, dict) else []
+        if not isinstance(collection, list):
+            errors.append(_issue("INVALID_REFERENCE_COLLECTION", collection_name))
+            continue
+        for item_index, item in enumerate(collection):
+            if not isinstance(item, dict):
+                continue
+            if "evidence_ids" not in item:
+                continue
+            refs = item["evidence_ids"]
+            path = _path(collection_name, item_index, "evidence_ids")
+            if not isinstance(refs, list):
+                errors.append(_issue("INVALID_REFERENCE_LIST", path))
+                continue
+            rewritten, seen = [], set()
+            for ref_index, ref in enumerate(refs):
+                ref_path = _path(path, ref_index)
+                if not isinstance(ref, str) or not ref.strip():
+                    errors.append(_issue("INVALID_REFERENCE", ref_path))
+                    continue
+                target = flattened.get(ref, ref)
+                if target not in evidence_ids:
+                    errors.append(_issue("DANGLING_REFERENCE", ref_path))
+                    continue
+                if target not in seen:
+                    seen.add(target)
+                    rewritten.append(target)
+            item["evidence_ids"] = rewritten
     return resolved, errors
 
 
@@ -161,23 +136,170 @@ def validate_remap_mapping(merge_map, surviving_ids):
         return None, [_issue("INVALID_MERGE_MAP", "merge_map")]
     resolved = {}
     errors = []
-    for source, target in merge_map.items():
+    for index, (source, target) in enumerate(merge_map.items()):
+        path = _path("merge_map", index)
         if not isinstance(source, str) or not source.strip():
-            errors.append(_issue("INVALID_REMAP_SOURCE", "merge_map"))
+            errors.append(_issue("INVALID_REMAP_SOURCE", path))
             continue
         if not isinstance(target, str) or not target.strip():
-            errors.append(_issue("INVALID_REMAP_TARGET", _path("merge_map", source)))
+            errors.append(_issue("INVALID_REMAP_TARGET", path))
             continue
+        if source in surviving_ids:
+            errors.append(_issue("ACTIVE_REMAP_SOURCE", path))
+            continue
+    if errors:
+        return None, errors
+    for index, source in enumerate(merge_map):
         seen = set()
         current = source
         while current in merge_map:
             if current in seen:
-                errors.append(_issue("CYCLIC_REMAP", _path("merge_map", source)))
+                errors.append(_issue("CYCLIC_REMAP", _path("merge_map", index)))
                 break
             seen.add(current)
             current = merge_map[current]
         if current not in surviving_ids:
-            errors.append(_issue("DANGLING_REMAP_TARGET", _path("merge_map", source)))
+            errors.append(_issue("DANGLING_REMAP_TARGET", _path("merge_map", index)))
         else:
             resolved[source] = current
     return (resolved if not errors else None), errors
+
+
+def validate_finding_coverage(roles, evidence, findings, no_findings):
+    """Shared finding integrity, evidence linkage and activated-role coverage checks."""
+    errors = []
+    if not isinstance(roles, list) or not isinstance(evidence, list):
+        return ["INVALID_RUN_STRUCTURE"]
+    if not isinstance(findings, list) or not isinstance(no_findings, list):
+        return ["INVALID_RUN_STRUCTURE"]
+    if len(set(roles)) != len(roles) or any(role not in _configured_roles() for role in roles):
+        errors.append("INVALID_ROLES")
+    evidence_ids = {
+        record["id"] for record in evidence
+        if isinstance(record, dict) and isinstance(record.get("id"), str)
+    }
+    finding_ids, finding_roles = set(), set()
+    for finding in findings:
+        if not isinstance(finding, dict):
+            errors.append("INVALID_FINDING")
+            continue
+        fid, role = finding.get("id"), finding.get("role")
+        refs, kind = finding.get("evidence_ids"), finding.get("kind")
+        if not isinstance(fid, str) or not fid.strip() or fid in finding_ids:
+            errors.append("INVALID_FINDING_ID")
+        else:
+            finding_ids.add(fid)
+        if role not in roles:
+            errors.append("INACTIVE_FINDING_ROLE")
+        if role in _configured_roles():
+            finding_roles.add(role)
+        if kind not in FINDING_KINDS:
+            errors.append("INVALID_FINDING_KIND")
+        statement = finding.get("statement")
+        if not isinstance(statement, str) or not statement.strip():
+            errors.append("INVALID_FINDING_STATEMENT")
+        if not isinstance(refs, list):
+            errors.append("INVALID_EVIDENCE_REFERENCES")
+            continue
+        if any(not isinstance(ref, str) or not ref.strip() for ref in refs):
+            errors.append("INVALID_EVIDENCE_REFERENCE")
+        if len(set(ref for ref in refs if isinstance(ref, str))) != len(refs):
+            errors.append("DUPLICATE_EVIDENCE_REFERENCE")
+        elif any(isinstance(ref, str) and ref not in evidence_ids for ref in refs):
+            errors.append("DANGLING_EVIDENCE_REFERENCE")
+        if kind in {"fact", "reported", "inference"} and not refs:
+            errors.append("MISSING_EVIDENCE")
+    if len(set(no_findings)) != len(no_findings) or any(role not in roles for role in no_findings):
+        errors.append("INVALID_NO_FINDINGS_ROLES")
+    if finding_roles & set(no_findings):
+        errors.append("CONTRADICTORY_ROLE_COVERAGE")
+    if finding_roles | set(no_findings) != set(roles):
+        errors.append("ROLE_COVERAGE_MISMATCH")
+    return sorted(set(errors))
+
+
+def _configured_roles():
+    return ("RTE", "PM", "SA", "PO", "SM", "SD", "JD", "OP", "QA", "IS", "BO", "SEC")
+
+
+def _validate_schema(state, filename):
+    import jsonschema
+    assets = ROOT / "assets"
+    schema = json.loads((assets / filename).read_text(encoding="utf-8"))
+    definitions = json.loads((assets / "structural-definitions.json").read_text(encoding="utf-8"))
+    jsonschema.Draft202012Validator.check_schema(schema)
+    jsonschema.Draft202012Validator.check_schema(definitions)
+    validator = jsonschema.validators.validator_for(schema)
+    validator.check_schema(schema)
+
+    def reject_remote(uri):
+        raise ValueError("Remote JSON Schema resolution is disabled")
+
+    resolver = jsonschema.RefResolver.from_schema(
+        schema,
+        store={"https://sampo.local/structural-definitions.json": definitions},
+        handlers={"http": reject_remote, "https": reject_remote},
+    )
+    validator(
+        schema,
+        resolver=resolver,
+        format_checker=jsonschema.FormatChecker(),
+    ).validate(state)
+
+
+def validate_historical_state(state):
+    """Validate only the preserved historical state contract."""
+    _validate_schema(state, "historical-state-schema.json")
+    return True
+
+
+def validate_run_schema(data):
+    """Validate the run's public JSON Schema contract, raising its original error type."""
+    _validate_schema(data, "structured-run-schema.json")
+
+
+def validate_current_state(state):
+    """Validate the complete 1.2.2 schema and structural invariants."""
+    _validate_schema(state, "analysis-state-schema.json")
+    for field in ("run_id", "scope"):
+        value = state.get(field)
+        if not isinstance(value, str) or not value.strip():
+            raise ValueError("Invalid state metadata")
+    date = state.get("date")
+    if not isinstance(date, str):
+        raise ValueError("Invalid state date")
+    if len(date) != 10 or date[4] != "-" or date[7] != "-" or not (
+        date[:4].isascii() and date[:4].isdigit()
+        and date[5:7].isascii() and date[5:7].isdigit()
+        and date[8:].isascii() and date[8:].isdigit()
+    ):
+        raise ValueError("Invalid state date")
+    try:
+        from datetime import date as calendar_date
+        calendar_date.fromisoformat(date)
+    except ValueError as exc:
+        raise ValueError("Invalid state date") from exc
+
+    evidence_errors = validate_evidence_records(state.get("evidence", []))
+    if evidence_errors:
+        raise ValueError("Invalid evidence")
+    coverage_errors = validate_finding_coverage(
+        state.get("roles"), state.get("evidence"), state.get("findings"),
+        state.get("no_findings_roles")
+    )
+    if coverage_errors:
+        raise ValueError(coverage_errors[0])
+
+    evidence_ids = {record["id"] for record in state["evidence"]}
+    finding_ids = {finding["id"] for finding in state["findings"]}
+    for collection_name in ("challenges", "alternatives", "open_questions"):
+        for item in state[collection_name]:
+            if not isinstance(item, dict):
+                raise ValueError("Invalid state item")
+            for key, known in (("evidence_ids", evidence_ids), ("finding_ids", finding_ids)):
+                if key in item:
+                    refs = item[key]
+                    if (not isinstance(refs, list) or len(set(refs)) != len(refs)
+                            or any(ref not in known for ref in refs)):
+                        raise ValueError("Invalid state references")
+    return True

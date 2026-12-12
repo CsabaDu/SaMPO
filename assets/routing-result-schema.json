@@ -10,6 +10,7 @@
       "type": "array",
       "minItems": 12,
       "maxItems": 12,
+      "uniqueItems": true,
       "items": {
         "type": "object",
         "required": ["role","selected","reason_codes"],

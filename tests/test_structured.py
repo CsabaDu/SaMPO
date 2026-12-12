@@ -17,6 +17,115 @@ class Tests(unittest.TestCase):
         )
         self.assertEqual(result.returncode, 0, result.stderr)
 
+    def test_historical_findings_use_their_legacy_contracts(self):
+        state=dict(run_id='legacy',date='not-iso-date',scope='historical',roles=['PM'],
+                   evidence=[],findings=[{'id':'F1','role':'PM','statement':'historic'}],
+                   challenges=[],alternatives=[],open_questions=[],limitations=[])
+        for version in ('1.0.0','1.1.0','1.1.2','1.2.0','1.2.1'):
+            state['version']=version
+            self.assertTrue(validate_state(state), version)
+        state['version']='1.2.1'
+        state['roles']=['BO','SEC']
+        self.assertTrue(validate_state(state))
+
+    def test_migration_rejects_source_that_violates_historical_persona_contract(self):
+        state=dict(version='1.0.0',run_id='legacy',date='not-iso-date',scope='historical',
+                   roles=['BO'],evidence=[],findings=[],challenges=[],alternatives=[],
+                   open_questions=[],limitations=[])
+        migrated,status=migrate_state(state)
+        self.assertIsNone(migrated)
+        self.assertEqual(status['migration_status'],'source_invalid')
+        self.assertFalse(status['source_validated'])
+
+    def test_migration_does_not_invent_no_findings_coverage(self):
+        state=dict(version='1.2.1',run_id='legacy',date='2026-01-01',scope='historical',
+                   roles=['PM','SM'],evidence=[],
+                   findings=[{'id':'F1','role':'PM','kind':'recommendation',
+                              'statement':'legacy finding','evidence_ids':[]}],
+                   challenges=[],alternatives=[],open_questions=[],limitations=[])
+        migrated,status=migrate_state(state)
+        self.assertEqual(migrated,state)
+        self.assertNotIn('no_findings_roles',migrated)
+        self.assertFalse(status['target_validated'])
+        self.assertEqual(status['migration_status'],'review_required')
+
+    def test_state_cli_reports_validation_level_actually_performed(self):
+        script=Path(__file__).resolve().parents[1]/'scripts'/'structured.py'
+        with tempfile.TemporaryDirectory() as td:
+            path=Path(td)/'state.json'
+            historical=dict(version='1.2.1',run_id='legacy',date='not-iso-date',
+                            scope='historical',roles=['PM'],evidence=[],
+                            findings=[{'statement':'legacy'}],challenges=[],
+                            alternatives=[],open_questions=[],limitations=[])
+            path.write_text(json.dumps(historical),encoding='utf-8')
+            result=subprocess.run([sys.executable,str(script),'validate-state',str(path)],
+                                  capture_output=True,text=True)
+            self.assertEqual(result.returncode,0,result.stderr)
+            self.assertEqual(json.loads(result.stdout)['validation_level'],
+                             'historical_compatibility')
+            self.assertEqual(json.loads(result.stdout)['migration_status'],
+                             'historical_readable')
+
+    def test_validation_cli_reports_missing_dependency_without_assurance(self):
+        script=Path(__file__).resolve().parents[1]/'scripts'/'structured.py'
+        with tempfile.TemporaryDirectory() as td:
+            path=Path(td)/'state.json'
+            state=dict(version='1.2.1',run_id='legacy',date='2026-01-01',
+                       scope='historical',roles=[],evidence=[],findings=[],
+                       challenges=[],alternatives=[],open_questions=[],limitations=[])
+            path.write_text(json.dumps(state),encoding='utf-8')
+            for command in ('validate-state','migrate-state'):
+                result=subprocess.run([sys.executable,'-S',str(script),command,str(path)],
+                                      capture_output=True,text=True)
+                self.assertEqual(result.returncode,1,result.stdout)
+                output=json.loads(result.stdout)
+                if command=='validate-state':
+                    self.assertEqual(output['validation_level'],'unavailable')
+                else:
+                    self.assertFalse(output['valid'])
+                    self.assertEqual(output['status']['migration_status'],
+                                     'validation_unavailable')
+
+    def test_current_state_cli_reports_strict_validation_only_when_complete(self):
+        script=Path(__file__).resolve().parents[1]/'scripts'/'structured.py'
+        state=dict(version='1.2.2',run_id='current',date='2026-01-01',scope='test',
+                   roles=[],evidence=[],findings=[],no_findings_roles=[],
+                   challenges=[],alternatives=[],open_questions=[],limitations=[])
+        with tempfile.TemporaryDirectory() as td:
+            path=Path(td)/'state.json'
+            path.write_text(json.dumps(state),encoding='utf-8')
+            result=subprocess.run([sys.executable,str(script),'validate-state',str(path)],
+                                  capture_output=True,text=True)
+            self.assertEqual(result.returncode,0,result.stderr)
+            out=json.loads(result.stdout)
+            self.assertTrue(out['valid'])
+            self.assertEqual(out['validation_level'],'strict_current')
+            self.assertEqual(out['migration_status'],'strict_current_valid')
+            state['date']='2026-02-30'
+            path.write_text(json.dumps(state),encoding='utf-8')
+            invalid=subprocess.run([sys.executable,str(script),'validate-state',str(path)],
+                                   capture_output=True,text=True)
+            self.assertEqual(invalid.returncode,1)
+            invalid_out=json.loads(invalid.stdout)
+            self.assertEqual(invalid_out['validation_level'],'strict_current')
+            self.assertEqual(invalid_out['migration_status'],'strict_validation_failed')
+            self.assertNotEqual(invalid_out['migration_status'],'unknown_version')
+
+    def test_bundled_schema_references_resolve_without_network(self):
+        from unittest.mock import patch
+        evidence=[dict(id='E1',claim='synthetic',sources=['S1'],status='reported')]
+        run=dict(roles=['PM'],evidence=evidence,
+                 findings=[dict(id='F1',role='PM',kind='reported',
+                                statement='synthetic',evidence_ids=['E1'])],
+                 no_findings_roles=[])
+        state=dict(version='1.2.2',run_id='R1',date='2026-01-01',scope='test',
+                   roles=['PM'],evidence=evidence,findings=run['findings'],
+                   no_findings_roles=[],challenges=[],alternatives=[],
+                   open_questions=[],limitations=[])
+        with patch('urllib.request.urlopen',side_effect=AssertionError('network access')):
+            self.assertTrue(validate_run(run)['valid'])
+            self.assertTrue(validate_state(state))
+
     def test_routes(self):
         self.assertEqual(route('full'),ROLES)
         self.assertEqual(route('manual',manual=['QA']),['QA'])
@@ -74,6 +183,11 @@ class Tests(unittest.TestCase):
         out=deduplicate([base]+variants)
         self.assertEqual(len(out['evidence']),7)
         self.assertEqual(out['merge_map'],{})
+    def test_invalid_status_type_is_reported_without_type_error(self):
+        invalid=dict(id='E1',claim='test',sources=['S1'],status=['reported'])
+        self.assertTrue(validate_evidence_records([invalid]))
+        with self.assertRaises(ValueError):
+            deduplicate([invalid])
     def test_missing_identity_and_repeated_merge(self):
         a=dict(id='E1',claim='test',sources=['S1'],status='observed')
         b=dict(a,id='E2',sources=['S2'])
@@ -95,10 +209,33 @@ class Tests(unittest.TestCase):
         data={'evidence':[dict(record,id='E1')],'findings':[{'id':'F1','evidence_ids':['E2','E2','E1']}]}
         remapped=remap_evidence_references(data,{'E2':'E1'})
         self.assertEqual(remapped['findings'][0]['evidence_ids'],['E1'])
+        left=dict(id='L1',claim='duplicate',entity='A',event_date='2026-01-01',
+                  scope='test',status='observed',event_id='I1',sources=['SL'],
+                  merged_records=[dict(id='N1',claim='nested left',sources=['SNL'],status='reported')])
+        right=dict(id='L2',claim='duplicate',entity='A',event_date='2026-01-01',
+                   scope='test',status='observed',event_id='I1',sources=['SR'],
+                   merged_records=[dict(id='N2',claim='nested right',sources=['SNR'],status='reported')])
+        merged=deduplicate([left,right])
+        self.assertEqual([item['id'] for item in merged['evidence'][0]['merged_records']],
+                         ['N1','L2'])
+        self.assertEqual(merged['evidence'][0]['merged_records'][1]['merged_records'][0]['id'],'N2')
     def test_remap_cycles_and_dangling_targets(self):
         data={'evidence':[{'id':'E1','claim':'test','sources':['S1'],'status':'observed'}]}
         with self.assertRaises(ValueError): remap_evidence_references(data,{'E2':'E3'})
         with self.assertRaises(ValueError): remap_evidence_references(data,{'E1':'E2','E2':'E1'})
+        active=dict(evidence=[{'id':i,'claim':'test','sources':[i],'status':'observed'}
+                              for i in ('A','B')],
+                    findings=[{'id':'F1','evidence_ids':['B','X']}])
+        with self.assertRaises(ValueError): remap_evidence_references(active,{'B':'A'})
+        with self.assertRaises(ValueError): remap_evidence_references(active,{'C':'A'})
+        transitive=dict(evidence=[{'id':'A','claim':'test','sources':['A'],'status':'observed'}],
+                        findings=[{'id':'F1','evidence_ids':['C']}],
+                        extension={'evidence_ids':['C']})
+        remapped=remap_evidence_references(transitive,{'C':'B','B':'A'})
+        self.assertEqual(remapped['findings'][0]['evidence_ids'],['A'])
+        self.assertEqual(remapped['extension']['evidence_ids'],['C'])
+        with self.assertRaises(ValueError):
+            remap_evidence_references(transitive,{'C':[]})
     def test_strict_state_rejects_malformed_references_and_coverage(self):
         evidence=[dict(id='E1',claim='test',sources=['S1'],status='observed')]
         findings=[dict(id='F1',role='SM',kind='fact',statement='test',evidence_ids=['E1'])]
@@ -108,16 +245,48 @@ class Tests(unittest.TestCase):
         with self.assertRaises(ValueError): validate_state(state)
         state['findings'][0]['evidence_ids']=['E1'];state['roles']=[];state['no_findings_roles']=[]
         with self.assertRaises(ValueError): validate_state(state)
+        state['roles']=['SM'];state['no_findings_roles']=['SM']
+        for date in ('2026-1-2','2026-02-30'):
+            state['date']=date
+            with self.assertRaises((ValueError, __import__('jsonschema').ValidationError)):
+                validate_state(state)
     def test_migration_roundtrip_and_unknown_version(self):
         for version in ('1.0.0','1.1.0','1.1.2','1.2.0','1.2.1'):
             state=dict(version=version,run_id='R1',date='2026-01-01',scope='test',roles=['PM'],evidence=[],findings=[],challenges=[],alternatives=[],open_questions=[],limitations=[])
             migrated,status=migrate_state(state)
             self.assertEqual(state['version'],version)
-            self.assertEqual(migrated['version'],'1.2.2')
-            self.assertIn(status['migration_status'],('review_required','ready_for_strict_review'))
+            self.assertEqual(migrated,state)
+            self.assertEqual(status['migration_status'],'review_required')
+            self.assertFalse(status['target_validated'])
         unknown=dict(version='9.9.9')
         migrated,status=migrate_state(unknown)
-        self.assertEqual(status['migration_status'],'unknown_version')
+        self.assertIsNone(migrated)
+        self.assertEqual(status['migration_status'],'source_invalid')
+
+    def test_migration_validates_target_and_is_idempotent(self):
+        state=dict(version='1.2.1',run_id='R1',date='2026-01-01',scope='test',
+                   roles=['PM'],evidence=[],
+                   findings=[dict(id='F1',role='PM',kind='recommendation',
+                                  statement='supported historical finding',
+                                  evidence_ids=[])],
+                   challenges=[],alternatives=[],open_questions=[],limitations=[])
+        original=__import__('copy').deepcopy(state)
+        migrated,status=migrate_state(state)
+        self.assertEqual(status['migration_status'],'migrated_and_strict_valid')
+        self.assertTrue(status['source_validated'])
+        self.assertTrue(status['target_validated'])
+        self.assertEqual(migrated['version'],'1.2.2')
+        self.assertEqual(migrated['migration_provenance']['source_version'],'1.2.1')
+        self.assertEqual(migrated['no_findings_roles'],[])
+        self.assertEqual(state,original)
+        repeated,repeated_status=migrate_state(migrated)
+        self.assertEqual(repeated,migrated)
+        self.assertEqual(repeated_status['migration_status'],'already_current')
+
+    def test_validate_run_preserves_schema_exception_api(self):
+        import jsonschema
+        with self.assertRaises(jsonschema.ValidationError):
+            validate_run({})
     def test_routing_detail_complete_deterministic(self):
         first=route_result('capacity' if False else 'selective',domains=['capacity'])
         second=route_result('selective',domains=['capacity'])
@@ -129,6 +298,11 @@ class Tests(unittest.TestCase):
         context=route_result('context')
         self.assertEqual(context['roles'],[])
         for entry in context['decisions']: self.assertEqual(entry['reason_codes'],['context_only'])
+        ignored=route_result('full',domains=['capacity'])
+        self.assertEqual(ignored['domains'],[])
+        self.assertEqual(route('full',domains=None,manual=None,affected=None,counter=None),ROLES)
+        self.assertEqual(route('full',domains=['not-a-domain']),ROLES)
+        self.assertEqual(route('context',manual=['not-a-role']),[])
     def test_routing_multiple_reasons_manual_and_bo_sec(self):
         detailed=route_result('selective',domains=['capacity'],affected=['QA'],counter=['QA','SM'])
         by_role={d['role']:d for d in detailed['decisions']}
@@ -140,6 +314,14 @@ class Tests(unittest.TestCase):
         with self.assertRaises(ValueError): route_result('manual',manual=['X'])
         with self.assertRaises(ValueError): route_result('manual',manual=[])
         with self.assertRaises(ValueError): route_result('selective',domains=['bad'])
+    def test_routing_result_rejects_duplicate_and_inconsistent_decisions(self):
+        from structured import validate_routing_result
+        trace=route_result('full')
+        trace['decisions'][-1]=dict(trace['decisions'][0])
+        with self.assertRaises(Exception): validate_routing_result(trace)
+        trace=route_result('selective',domains=['capacity'])
+        trace['roles']=['QA']
+        with self.assertRaises(ValueError): validate_routing_result(trace)
     def test_cli_sanitized_output_and_exit_codes(self):
         script=Path(__file__).resolve().parents[1]/'scripts'/'structured.py'
         with tempfile.TemporaryDirectory() as td:
@@ -147,16 +329,62 @@ class Tests(unittest.TestCase):
             valid=td/'valid.json'; valid.write_text(json.dumps({'mode':'selective','domains':['capacity']}),encoding='utf-8')
             result=subprocess.run([sys.executable,str(script),'route-detail',str(valid)],capture_output=True,text=True)
             self.assertEqual(result.returncode,0)
+            self.assertEqual(result.stderr,'')
             self.assertEqual(len(json.loads(result.stdout)['decisions']),12)
             bad=td/'bad.json'; bad.write_text(json.dumps({'mode':'selective','domains':['secret-SENTINEL']}),encoding='utf-8')
             result=subprocess.run([sys.executable,str(script),'route-detail',str(bad)],capture_output=True,text=True)
             self.assertEqual(result.returncode,1)
+            self.assertEqual(result.stderr,'')
             self.assertNotIn('secret-SENTINEL',result.stdout)
             malformed=td/'malformed.json'; malformed.write_text('{secret-SENTINEL',encoding='utf-8')
             result=subprocess.run([sys.executable,str(script),'validate-state',str(malformed)],capture_output=True,text=True)
             self.assertEqual(result.returncode,1)
+            self.assertEqual(result.stderr,'')
             self.assertNotIn('secret-SENTINEL',result.stdout)
             missing=td/'missing.json'
             result=subprocess.run([sys.executable,str(script),'validate-state',str(missing)],capture_output=True,text=True)
             self.assertEqual(result.returncode,1)
+            self.assertEqual(result.stderr,'')
+    def test_invalid_migration_cli_fails_without_echoing_input(self):
+        script=Path(__file__).resolve().parents[1]/'scripts'/'structured.py'
+        with tempfile.TemporaryDirectory() as td:
+            path=Path(td)/'invalid.json'
+            path.write_text(json.dumps({'version':'9','extra':'SECRET-SENTINEL'}),encoding='utf-8')
+            result=subprocess.run([sys.executable,str(script),'migrate-state',str(path)],
+                                  capture_output=True,text=True)
+            self.assertEqual(result.returncode,1)
+            self.assertEqual(result.stderr,'')
+            self.assertNotIn('SECRET-SENTINEL',result.stdout)
+            self.assertIsNone(json.loads(result.stdout)['migrated'])
+
+    def test_complete_structural_import_export_flow(self):
+        from structured import remap_evidence_references
+        evidence=[
+            dict(id='E1',claim='Synthetic outage',entity='Service A',
+                 event_date='2026-01-01',scope='test',status='reported',
+                 event_id='I1',sources=['S1']),
+            dict(id='E2',claim='Synthetic outage',entity='Service A',
+                 event_date='2026-01-01',scope='test',status='reported',
+                 event_id='I1',sources=['S2']),
+        ]
+        roles=route('selective',domains=['cybersecurity'])
+        self.assertEqual(roles,['SA','SD','SEC'])
+        deduped=deduplicate(evidence)
+        run={
+            'roles':['SEC'],
+            'evidence':deduped['evidence'],
+            'findings':[dict(id='F1',role='SEC',kind='reported',
+                             statement='Synthetic security observation',
+                             evidence_ids=['E2'])],
+            'no_findings_roles':[],
+        }
+        remapped=remap_evidence_references(run,deduped['merge_map'])
+        self.assertTrue(validate_run(remapped)['valid'])
+        state=dict(version='1.2.2',run_id='synthetic',date='2026-01-01',
+                   scope='test',roles=remapped['roles'],
+                   evidence=remapped['evidence'],findings=remapped['findings'],
+                   no_findings_roles=remapped['no_findings_roles'],
+                   challenges=[],alternatives=[],open_questions=[],limitations=[])
+        serialized=json.loads(json.dumps(state))
+        self.assertTrue(validate_state(serialized))
 if __name__=='__main__': unittest.main()

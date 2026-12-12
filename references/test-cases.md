@@ -9,7 +9,7 @@ These are acceptance specifications, not evidence of executed model tests.
 
 7. Infrastructure-only review: activate IS for hosting, physical resource use, sustainability and infrastructure costs; refer business value and ROI to PM/PO. Unknown energy or cost data remains N/A.
 8. Full routing activates all twelve roles including IS; manual IS-only routing respects scope and mandatory gates.
-9. Import 1.0.0 state without IS; preserve historical roles and export 1.1.2 with actual current roles.
+9. Import a valid 1.0.0 state without IS; preserve historical roles. Export a new state as 1.2.2 only after strict current validation; otherwise retain the historical state as review material.
 
 10. Hungarian request with English sources: use Hungarian narrative and labels; retain established terms such as Scrum Master and Definition of Ready without translation.
 11. English request after a Hungarian exchange: use English consistently. An explicit request for German output overrides the request language. Preserve verbatim evidence and schema keys.

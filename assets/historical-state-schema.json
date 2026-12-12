@@ -1,0 +1,58 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "required": [
+    "version",
+    "run_id",
+    "date",
+    "scope",
+    "roles",
+    "evidence",
+    "findings",
+    "challenges",
+    "alternatives",
+    "open_questions",
+    "limitations"
+  ],
+  "properties": {
+    "version": {
+      "enum": ["1.0.0", "1.1.0", "1.1.2", "1.2.0", "1.2.1"]
+    },
+    "run_id": {"type": "string"},
+    "date": {"type": "string"},
+    "scope": {"type": "string"},
+    "roles": {
+      "type": "array",
+      "uniqueItems": true,
+      "items": {
+        "enum": ["RTE", "PM", "SA", "PO", "SM", "SD", "JD", "OP", "QA", "IS", "BO", "SEC"]
+      }
+    },
+    "evidence": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["id", "claim", "sources", "status"],
+        "properties": {
+          "id": {"type": "string"},
+          "claim": {"type": "string"},
+          "sources": {"type": "array", "items": {"type": "string"}},
+          "status": {
+            "enum": ["observed", "reported", "inferred", "hypothesis", "superseded", "conflicted"]
+          }
+        }
+      }
+    },
+    "findings": {"type": "array", "items": {"type": "object"}},
+    "challenges": {"type": "array", "items": {"type": "object"}},
+    "alternatives": {"type": "array", "items": {"type": "object"}},
+    "open_questions": {"type": "array", "items": {"type": "object"}},
+    "limitations": {"type": "array", "items": {"type": "string"}}
+  },
+  "allOf": [
+    {
+      "if": {"properties": {"version": {"enum": ["1.0.0", "1.1.0", "1.1.2", "1.2.0"]}}},
+      "then": {"properties": {"roles": {"items": {"not": {"enum": ["BO", "SEC"]}}}}}
+    }
+  ]
+}

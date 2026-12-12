@@ -1,35 +1,6 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "type": "object",
-  "$defs": {
-    "evidence": {
-      "type": "object",
-      "required": ["id","claim","sources","status"],
-      "properties": {
-        "id":{"type":"string","minLength":1,"pattern":"\\S"},
-        "claim":{"type":"string","minLength":1,"pattern":"\\S"},
-        "sources":{"type":"array","minItems":1,"items":{"type":"string","minLength":1,"pattern":"\\S"}},
-        "status":{"enum":["observed","reported","inferred","hypothesis","superseded","conflicted"]},
-        "origins":{"type":"array","items":{"type":"string","minLength":1,"pattern":"\\S"}},
-        "merged_records":{"type":"array","items":{"$ref":"#/$defs/evidence"}},
-        "entity":{"type":"string"},
-        "event_date":{"type":"string"},
-        "scope":{"type":"string"},
-        "event_id":{"type":"string"}
-      }
-    },
-    "finding": {
-      "type":"object",
-      "required":["id","role","kind","statement","evidence_ids"],
-      "properties":{
-        "id":{"type":"string","minLength":1,"pattern":"\\S"},
-        "role":{"enum":["RTE","PM","SA","PO","SM","SD","JD","OP","QA","IS","BO","SEC"]},
-        "kind":{"enum":["fact","reported","inference","hypothesis","recommendation"]},
-        "statement":{"type":"string","minLength":1,"pattern":"\\S"},
-        "evidence_ids":{"type":"array","uniqueItems":true,"items":{"type":"string","minLength":1,"pattern":"\\S"}}
-      }
-    }
-  },
   "required": [
     "roles",
     "evidence",
@@ -59,11 +30,11 @@
     },
     "evidence": {
       "type": "array",
-      "items": {"$ref":"#/$defs/evidence"}
+      "items": {"$ref":"https://sampo.local/structural-definitions.json#/$defs/evidence"}
     },
     "findings": {
       "type": "array",
-      "items": {"$ref":"#/$defs/finding"}
+      "items": {"$ref":"https://sampo.local/structural-definitions.json#/$defs/finding"}
     },
     "no_findings_roles": {
       "type": "array",
