@@ -326,13 +326,60 @@ class Tests(unittest.TestCase):
         with self.assertRaises(ValueError): route_result('manual',manual=[])
         with self.assertRaises(ValueError): route_result('selective',domains=['bad'])
     def test_routing_result_rejects_duplicate_and_inconsistent_decisions(self):
+        import jsonschema
         from structured import validate_routing_result
         trace=route_result('full')
         trace['decisions'][-1]=dict(trace['decisions'][0])
-        with self.assertRaises(Exception): validate_routing_result(trace)
+        with self.assertRaises(jsonschema.ValidationError): validate_routing_result(trace)
         trace=route_result('selective',domains=['capacity'])
         trace['roles']=['QA']
         with self.assertRaises(ValueError): validate_routing_result(trace)
+    def test_exhaustive_routing_subsets_preserve_baseline_contract(self):
+        baseline_routes={
+            'business':['PM','PO','BO'],
+            'strategic_business':['PM','BO'],
+            'cybersecurity':['SA','SD','SEC'],
+            'flow':['RTE','SM'],
+            'architecture':['SA','SD'],
+            'implementation':['SD','JD','PO'],
+            'capacity':['SM','SD'],
+            'operations':['OP','SD'],
+            'quality':['QA','SD'],
+            'knowledge':['JD','SM'],
+            'documentation':['OP','QA','JD'],
+            'infrastructure':['IS','SA'],
+        }
+        from structured import ROUTES
+        self.assertEqual(ROUTES,baseline_routes)
+        domains=list(baseline_routes)
+        checked=0
+        for mask in range(1,1<<len(domains)):
+            selected_domains=[domain for bit,domain in enumerate(domains) if mask & (1<<bit)]
+            expected={role for domain in selected_domains for role in baseline_routes[domain]}
+            result=route_result('selective',domains=selected_domains)
+            self.assertEqual(route('selective',domains=selected_domains),
+                             [role for role in ROLES if role in expected])
+            self.assertEqual(result['roles'],[role for role in ROLES if role in expected])
+            for decision in result['decisions']:
+                relevant=sorted(domain for domain in selected_domains
+                                if decision['role'] in baseline_routes[domain])
+                self.assertEqual(decision['selected'],decision['role'] in expected)
+                self.assertEqual(decision.get('matching_domains',[]),relevant)
+                self.assertEqual(decision['reason_codes'],
+                                 ['domain_match'] if relevant else ['no_matching_rule'])
+            checked+=1
+        for mask in range(1,1<<len(ROLES)):
+            selected=[role for bit,role in enumerate(ROLES) if mask & (1<<bit)]
+            result=route_result('manual',manual=selected)
+            self.assertEqual(route('manual',manual=selected),selected)
+            self.assertEqual(result['roles'],selected)
+            for decision in result['decisions']:
+                self.assertEqual(decision['selected'],decision['role'] in selected)
+                self.assertEqual(decision['reason_codes'],
+                                 ['manual_selection'] if decision['selected']
+                                 else ['not_manually_selected'])
+            checked+=1
+        self.assertEqual(checked,8190)
     def test_cli_sanitized_output_and_exit_codes(self):
         script=Path(__file__).resolve().parents[1]/'scripts'/'structured.py'
         with tempfile.TemporaryDirectory() as td:
