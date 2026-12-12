@@ -109,15 +109,16 @@ class Tests(unittest.TestCase):
             self.assertTrue(out['valid'])
             self.assertEqual(out['validation_level'],'strict_current')
             self.assertEqual(out['migration_status'],'strict_current_valid')
-            state['date']='2026-02-30'
-            path.write_text(json.dumps(state),encoding='utf-8')
-            invalid=subprocess.run([sys.executable,str(script),'validate-state',str(path)],
-                                   capture_output=True,text=True)
-            self.assertEqual(invalid.returncode,1)
-            invalid_out=json.loads(invalid.stdout)
-            self.assertEqual(invalid_out['validation_level'],'strict_current')
-            self.assertEqual(invalid_out['migration_status'],'strict_validation_failed')
-            self.assertNotEqual(invalid_out['migration_status'],'unknown_version')
+            for invalid_date in ('2026-02-30','2026-1-2'):
+                state['date']=invalid_date
+                path.write_text(json.dumps(state),encoding='utf-8')
+                invalid=subprocess.run([sys.executable,str(script),'validate-state',str(path)],
+                                       capture_output=True,text=True)
+                self.assertEqual(invalid.returncode,1)
+                invalid_out=json.loads(invalid.stdout)
+                self.assertEqual(invalid_out['validation_level'],'strict_current')
+                self.assertEqual(invalid_out['migration_status'],'strict_validation_failed')
+                self.assertNotEqual(invalid_out['migration_status'],'unknown_version')
 
     def test_bundled_schema_references_resolve_without_network(self):
         from unittest.mock import patch
