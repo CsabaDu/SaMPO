@@ -1,0 +1,28 @@
+{
+  "version": "1.2.0",
+  "input": "mixed",
+  "routing": "hybrid",
+  "default_routing": "selective",
+  "roles": [
+    "RTE",
+    "PM",
+    "SA",
+    "PO",
+    "SM",
+    "SD",
+    "JD",
+    "OP",
+    "QA",
+    "IS"
+  ],
+  "state": "configurable",
+  "default_state": "stateless",
+  "output": "both",
+  "runtime": "skill",
+  "max_review_cycles": 2,
+  "privacy_gate": true,
+  "quality_gate": true,
+  "default_weighting": null,
+  "privacy_policy_fallback": "references/dsk3-fallback.md",
+  "structured_orchestration": true
+}

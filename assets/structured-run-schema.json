@@ -1,0 +1,138 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "required": [
+    "roles",
+    "evidence",
+    "findings",
+    "no_findings_roles"
+  ],
+  "properties": {
+    "roles": {
+      "type": "array",
+      "uniqueItems": true,
+      "items": {
+        "enum": [
+          "RTE",
+          "PM",
+          "SA",
+          "PO",
+          "SM",
+          "SD",
+          "JD",
+          "OP",
+          "QA",
+          "IS"
+        ]
+      }
+    },
+    "evidence": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "id",
+          "claim",
+          "sources",
+          "status"
+        ],
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "claim": {
+            "type": "string"
+          },
+          "sources": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "status": {
+            "enum": [
+              "observed",
+              "reported",
+              "inferred",
+              "hypothesis",
+              "superseded",
+              "conflicted"
+            ]
+          }
+        }
+      }
+    },
+    "findings": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "id",
+          "role",
+          "kind",
+          "statement",
+          "evidence_ids"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "role": {
+            "enum": [
+              "RTE",
+              "PM",
+              "SA",
+              "PO",
+              "SM",
+              "SD",
+              "JD",
+              "OP",
+              "QA",
+              "IS"
+            ]
+          },
+          "kind": {
+            "enum": [
+              "fact",
+              "reported",
+              "inference",
+              "hypothesis",
+              "recommendation"
+            ]
+          },
+          "statement": {
+            "type": "string",
+            "minLength": 1
+          },
+          "evidence_ids": {
+            "type": "array",
+            "uniqueItems": true,
+            "items": {
+              "type": "string",
+              "minLength": 1
+            }
+          }
+        }
+      }
+    },
+    "no_findings_roles": {
+      "type": "array",
+      "uniqueItems": true,
+      "items": {
+        "enum": [
+          "RTE",
+          "PM",
+          "SA",
+          "PO",
+          "SM",
+          "SD",
+          "JD",
+          "OP",
+          "QA",
+          "IS"
+        ]
+      }
+    }
+  }
+}

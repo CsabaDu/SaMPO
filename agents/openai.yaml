@@ -1,0 +1,14 @@
+interface:
+  display_name: SaMPO
+  short_description: 'SaMPO: short for SAFe Multi-Perspective Orchestrator'
+  default_prompt: Analyze the supplied context using SaMPO and select relevant roles.
+  icon_small: assets/icon.svg
+  icon_large: assets/icon.svg
+  brand_color: '#E20074'
+policy:
+  products:
+  - chatgpt
+  - codex
+  - api
+  - atlas
+  allow_implicit_invocation: true
