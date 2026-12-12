@@ -46,3 +46,12 @@ The re-review described six original findings as resolved and four as partially 
 - Simulated TAS roundtrip is an automated structural fixture only.
 - Independent latest review report and implementation plan were not available to verify exact original wording or perform exact external probes; descriptions above are paraphrases from accessible instructions and prior repository report.
 - Live installed-skill behavioral acceptance: **NOT RUN**.
+
+## Candidate package verification
+
+- Packaged source: `ba8d914ae53ddfcc14796ff59497062ba83ab7ec`.
+- Package: `skill_SaMPO_1_2_2_second-corrective.zip`.
+- All 21 archive files were verified byte-for-byte against the source commit.
+- Fresh extraction test run: 47 tests passed.
+- SHA-256: `3e36bd46af6fc09374d1d138f1bd29065057f5eb40312b4d7dd6aa75d1a0c63c`.
+- The existing rejected archive was not overwritten; no delivery artifact was published.

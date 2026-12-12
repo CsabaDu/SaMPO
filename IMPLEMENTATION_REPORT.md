@@ -101,9 +101,9 @@ Passing automated tests do not constitute release acceptance. Keep version 1.2.2
 
 - Candidate filename: `skill_SaMPO_1_2_2_second-corrective.zip`
 - Packaged source: `ba8d914ae53ddfcc14796ff59497062ba83ab7ec`
-- Package-to-source file correspondence: to be verified after packaging.
-- Clean-extraction full test suite: to be run after packaging.
-- SHA-256: to be recorded after package generation.
+- Package-to-source file correspondence: all 21 archive files verified byte-for-byte against the source commit.
+- Clean-extraction full test suite: **47 tests passed**.
+- SHA-256: `3e36bd46af6fc09374d1d138f1bd29065057f5eb40312b4d7dd6aa75d1a0c63c`
 - Existing `skill_SaMPO_1_2_2.zip` is preserved and must not be overwritten absent explicit authorization.
 
 ## Rollback
