@@ -165,7 +165,7 @@ def validate_routing_result(result, manual=(), affected=(), counter=()):
     if result['mode'] != 'selective' and result['domains']:
         raise ValueError('Nonselective routing cannot claim matched domains')
     for values in (manual, affected, counter):
-        if not isinstance(values, (set, list, tuple)) or any(not isinstance(value, str) for value in values):
+        if not isinstance(values, (set, frozenset, list, tuple)) or any(not isinstance(value, str) for value in values):
             raise ValueError('Invalid routing inputs')
         if set(values) - set(ROLES):
             raise ValueError('Invalid routing role')
@@ -282,7 +282,35 @@ def main():
             if not isinstance(d,dict) or 'data' not in d or 'merge_map' not in d:
                 raise ValueError('Invalid remap input')
             out={'data':remap_evidence_references(d['data'],d['merge_map'])}
-        elif a.command=='validate-run': out=validate_run(d)
+        elif a.command=='validate-run':
+            try:
+                out=validate_run(d)
+            except ImportError:
+                out={'valid':False,'validation_level':'unavailable',
+                     'migration_status':'validation_unavailable',
+                     'error_type':'VALIDATION_DEPENDENCY_MISSING',
+                     'error_code':'VALIDATION_DEPENDENCY_MISSING'}
+            except Exception as exc:
+                try:
+                    import jsonschema
+                    schema_error=isinstance(exc,jsonschema.ValidationError)
+                except ImportError:
+                    schema_error=False
+                if schema_error:
+                    out={'valid':False,'validation_level':'strict_current',
+                         'migration_status':'not_applicable',
+                         'error_type':'SCHEMA_VALIDATION_FAILED',
+                         'error_code':'SCHEMA_VALIDATION_FAILED'}
+                else:
+                    out={'valid':False,'validation_level':'strict_current',
+                         'migration_status':'not_applicable',
+                         'error_type':'LOGICAL_VALIDATION_FAILED',
+                         'error_code':'LOGICAL_VALIDATION_FAILED'}
+            if isinstance(out,dict) and out.get('valid') is False:
+                out.setdefault('validation_level','strict_current')
+                out.setdefault('migration_status','not_applicable')
+                out.setdefault('error_type','LOGICAL_VALIDATION_FAILED')
+                out.setdefault('error_code','LOGICAL_VALIDATION_FAILED')
         elif a.command=='migrate-state':
             migrated,status=migrate_state(d)
             out={'valid':status.get('target_validated') is True,
