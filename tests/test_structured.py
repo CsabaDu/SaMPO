@@ -19,4 +19,27 @@ class Tests(unittest.TestCase):
     def test_legacy_state(self):
         d=dict(version='1.1.2',run_id='test',date='2026-01-01',scope='test',roles=[],evidence=[],findings=[],challenges=[],alternatives=[],open_questions=[],limitations=[])
         self.assertTrue(validate_state(d)); d['version']='1.2.0'; self.assertTrue(validate_state(d))
+    def test_persona_routes(self):
+        self.assertEqual(len(ROLES),12)
+        self.assertEqual(route('full')[-2:],['BO','SEC'])
+        self.assertEqual(route('selective',domains=['business']),['PM','PO','BO'])
+        self.assertEqual(route('selective',domains=['strategic_business']),['PM','BO'])
+        self.assertEqual(route('selective',domains=['cybersecurity']),['SA','SD','SEC'])
+        self.assertEqual(route('selective',domains=['architecture']),['SA','SD'])
+        self.assertEqual(route('manual',manual=['SEC','BO']),['BO','SEC'])
+    def test_persona_findings(self):
+        d=dict(roles=['BO','SEC'],evidence=[],findings=[dict(id='F1',role='BO',kind='recommendation',statement='Assess business outcomes',evidence_ids=[])],no_findings_roles=['SEC'])
+        self.assertTrue(validate_run(d)['valid'])
+        d['findings'].append(dict(id='F2',role='SEC',kind='recommendation',statement='Assess controls',evidence_ids=[]))
+        d['no_findings_roles']=[]
+        self.assertTrue(validate_run(d)['valid'])
+        d['roles']=['BO'];self.assertFalse(validate_run(d)['valid'])
+    def test_persona_state(self):
+        import jsonschema
+        d=dict(version='1.2.1',run_id='test',date='2026-01-01',scope='test',roles=['BO','SEC'],evidence=[],findings=[],challenges=[],alternatives=[],open_questions=[],limitations=[])
+        self.assertTrue(validate_state(d))
+        for version in ['1.0.0','1.1.0','1.1.2','1.2.0']:
+            d['version']=version
+            with self.assertRaises(jsonschema.ValidationError): validate_state(d)
+            d['roles']=['PM'];self.assertTrue(validate_state(d));d['roles']=['BO','SEC']
 if __name__=='__main__': unittest.main()

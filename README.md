@@ -1,12 +1,12 @@
 # SaMPO (SAFe Multi-Perspective Orchestrator)
 
-**Version:** 1.2.0 | **Runtime:** ChatGPT Skill | **Input:** Mixed | **Output:** Chat and downloadable artifacts
+**Version:** 1.2.1 | **Runtime:** ChatGPT Skill | **Input:** Mixed | **Output:** Chat and downloadable artifacts
 
 ## 1. Purpose
 
 SaMPO supports evidence-grounded analysis and decision preparation across SAFe product, architecture, delivery and operations perspectives. It consolidates overlapping context, challenges assumptions, preserves disagreements and produces actionable findings. Reports, visualizations and evaluated solution alternatives are generated on request.
 
-The ten agents are simulated role perspectives within one model, not independently executing models or actual stakeholder opinions. The reference Scrum Team is fictional and representative.
+The twelve agents are simulated role perspectives within one model, not independently executing models or actual stakeholder opinions. The reference Scrum Team is fictional and representative.
 
 ## 2. Architecture
 
@@ -42,6 +42,10 @@ Each role uses Perspective, Objective and task-specific Background, including ev
 | OP | Operator | Operability, automation, documentation | No business evaluation |
 | QA | Tester | Testability, verification, documentation | No business evaluation |
 | IS | Infrastructure Specialist | Physical infrastructure, hosting environments, sustainability, infrastructure cost | No business evaluation |
+| BO | Business Owner | Strategic business context and high-level business value | No technical detail judgments |
+| SEC | Cyber-security Officer | Technical security, vulnerabilities, controls and residual risk | No capacity or cost judgments |
+
+BO and SEC are outside the reference team. Selective business routing includes BO; strategic business context routes to PM and BO; cybersecurity routes to SA, SD and SEC. Manual exclusions do not waive mandatory security checks.
 
 The PO is the only reference-team role evaluating business value. Capacity is primarily assessed by SM with practical input from affected practitioners. Technical feasibility and staffing feasibility are separate considerations.
 
@@ -57,7 +61,7 @@ The PO is the only reference-team role evaluating business value. Capacity is pr
 | Privacy and quality gates | Mandatory |
 | Alternative weighting | None by default |
 
-Selective routing activates relevant roles and normally a relevant counter-perspective for cross-domain decisions. Full routing activates all ten roles. Manual routing uses explicitly specified role IDs without bypassing safeguards. Context-only processing may omit specialists. Activated and excluded roles and reasons are disclosed.
+Selective routing activates relevant roles and normally a relevant counter-perspective for cross-domain decisions. Full routing activates all twelve roles. Manual routing uses explicitly specified role IDs without bypassing safeguards. Context-only processing may omit specialists. Activated and excluded roles and reasons are disclosed.
 
 ## 5. How to use
 
@@ -68,7 +72,7 @@ Select the installed **SaMPO** skill in ChatGPT, provide the objective and conte
 Use selective routing and identify material risks and open questions.
 
 @SaMPO Run a full TAS analysis.
-Activate all ten roles, identify conflicting perspectives and evaluate alternatives.
+Activate all twelve roles, identify conflicting perspectives and evaluate alternatives.
 
 @SaMPO Use RTE, SM, SA and OP only.
 Critically review the supplied process design and create a Markdown report.
@@ -97,7 +101,7 @@ The Quality Gate checks provenance, arithmetic, units, role boundaries, duplicat
 | Mode | Result |
 |---|---|
 | Quick | Selective TAS analysis |
-| Full | All ten role perspectives |
+| Full | All twelve role perspectives |
 | Context optimization | Normalized evidence and merge log |
 | Critical review | Challenges to a supplied proposal |
 | Decision support | Evaluated alternatives |
