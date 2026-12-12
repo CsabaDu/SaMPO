@@ -1,99 +1,111 @@
-# SaMPO 1.2.2 Structural Integrity — Corrective Implementation Report
+# SaMPO 1.2.2 Structural Integrity — Second Corrective Iteration
 
 ## Release status
 
-**Release candidate; not accepted for release.** The rejected candidate's review findings have been corrected and automated checks pass. Independent re-review and live installed-skill behavioral acceptance remain outstanding. No merge, final release, tag, or deployment has been performed.
+**Corrected review candidate; not accepted for release.** Gates A, B and C passed their automated and static checks. Independent re-review of this iteration and live installed-skill behavioral acceptance remain outstanding. No merge, final release, tag, deployment, or delivery-branch update has occurred.
 
-## Baseline and source revisions
+The latest independent corrective re-review and original implementation plan were not available in the checkout, branches, issues, pull requests, or discussions. Per the user's direction, work proceeded against the finding summaries in the request and existing repository resolution report. Finding descriptions are paraphrased; exact external review text and exhaustive plan traceability remain unverified.
 
-- SaMPO 1.2.1 baseline: `31b1d667b1c0f55b5f55dbf8c7f07390d29a19ee`
-- Corrective work started from independently reviewed `2e9a47ba36d5001818feb7c8d0c48fac29245193`; it includes the independently verified Python package-import fix.
+## Baseline and source revision
+
+- Original SaMPO 1.2.1 baseline: `31b1d667b1c0f55b5f55dbf8c7f07390d29a19ee`
+- Reviewed corrective source before this iteration: `9134405f8822782e33b063ffd300ed5641c11ead`
 - Feature branch: `feature/sampo-1.2.2-structural-integrity`
-- Source commit used to construct the corrected package: `9134405f8822782e33b063ffd300ed5641c11ead`
-- Corrective commits: `169109b`, `a6f96fc`, `a2f7fe9`, `9ded535`, `83d5654`, `9134405`.
+- Corrected source commit for packaging: `ba8d914ae53ddfcc14796ff59497062ba83ab7ec`
+- Gate A commit: `fdf1e1645e97370e6e64747dae124a6aea85af05`
+- Gate B commit: `6a2807540f03a4a888760801d24359cffa097a24`
+- Gate C commit: `ba8d914ae53ddfcc14796ff59497062ba83ab7ec`
+- Original baseline schema comparison: `assets/historical-state-schema.json` parses identically to `assets/analysis-state-schema.json` at baseline commit.
 
-The report and findings-resolution document are delivery records and are not embedded in the installable ZIP. This avoids a self-referential package checksum; the source commit above identifies the package inputs.
+The implementation report and findings-resolution report are separate from the installable archive to avoid embedding a self-referential ZIP checksum. The changelog and technical references are source files and are included in packaging.
 
-## Work-package status
+## Gate A — Evidence attribution integrity
 
-| Work package | Status | Evidence |
-|---|---|---|
-| WP2 — Evidence Validation | Corrective implementation complete | Shared validation, deterministic merge/remap rules, provenance and malformed-input tests |
-| WP1 — State Validation | Corrective implementation complete | Historical/current contract separation, source-gated migration, target validation and historical fixtures |
-| WP3 — Explainable Role Routing | Automated verification complete | Deterministic traces, consistency checks, role-contract tests and exhaustive 8,190 routing subsets |
-| WP4 — Risk-based Testing | Automated regression complete; live acceptance pending | 32 automated tests, CLI/API/integration cases; host behavioral acceptance NOT RUN |
+**PASS — source commit `fdf1e16`.**
 
-These statuses describe the correction and verification performed, not complete acceptance of every broader implementation-plan criterion.
+- Reproduced that A containing merged B could have a B→unrelated-active-C mapping accepted before correction.
+- Reproduced duplicate JSON object keys in a CLI mapping silently collapsing to the last value.
+- Added recursive ownership discovery over preserved `merged_records`. Remap sources and resolved targets must belong to the same surviving top-level record. Ambiguous nested ownership and duplicate provenance IDs fail.
+- Mapping validation checks all endpoints, transitive consistency, cycles and active targets before rewriting. Supported reference collections are transformed on a copy; any invalid reference returns the original unchanged.
+- CLI JSON parsing rejects duplicate object keys before ordinary dictionary construction.
+- Verified valid B→A and provenance-consistent C→B→A; unrelated B→C, conflicting transitive endpoints, ambiguous ownership, cycles and dangling endpoints reject.
+- Verified findings, challenges, alternatives and open questions; unknown extension fields remain unchanged.
+- Verified rejected remapping preserves input and strict state validation rejects a finding that still references retired B.
 
-## Corrections and rationale
+Targeted Gate A tests: 6 passed. Full suite after Gate A: 36 passed.
 
-- Preserved the original 1.2.1 state schema as the historical contract. Historical findings and date formats are not retroactively subjected to 1.2.2 requirements; the preserved schema was compared against the baseline schema.
-- Kept strict structural requirements version-specific to 1.2.2. Validation output distinguishes historical compatibility, strict current validation, and unavailable checks.
-- Validated each migration source against its source-version contract before transformation and the result against the complete target contract. Invalid sources fail; incomplete migrations remain review material rather than being repaired by invented coverage.
-- Hardened evidence reference remapping against cycles, dangling references, active-ID redirects, malformed targets and invalid transitive mappings while preserving unsupported extension data.
-- Made malformed statuses and strict date errors fail through sanitized validation results, not uncaught type errors or success-shaped output.
-- Preserved package-style imports and the public `validate_run` JSON Schema exception behavior.
-- Kept the twelve persona contracts, routing defaults, BO and SEC boundaries, TAS, DSK3 precedence, mandatory security gates, stateless default, and offline execution capabilities.
+## Gate B — Remaining structural integrity
 
-No new runtime dependency, persona, or Samplean-specific behavior was introduced.
+**PASS — source commit `6a28075`.**
 
-## Modified files
+- N2: invalid current-version input now has `source_validated: false`, `target_validated: false`, and `source_invalid`; successful current validation reports both flags true.
+- N3: state CLI distinguishes schema, logical, unknown-version and unavailable-dependency results using sanitized machine-readable codes. Unknown versions never receive historical compatibility assurance.
+- N4: the basic list-returning `route` API uses shared deterministic routing logic without importing `jsonschema`; list, tuple, set and frozenset active selectors are accepted and outputs retain configured role ordering. Detailed trace validation remains optional and does not claim success when unavailable.
+- N5: independently supplied traces with empty manual/selective selections, ignored nonselective domains, inconsistent domain matches, selections or reason codes are rejected. Generator and validator share the same rule function.
+- Repeated the exhaustive routing regression: 8,190 nonempty selective/manual combinations passed.
 
-Corrective source and test changes are recorded in the commits above. They cover:
+Targeted Gate B reproductions and regression cases passed. Full suite after Gate B: 40 passed.
 
-- `scripts/validation.py`, `scripts/migration.py`, `scripts/structured.py`
-- `assets/analysis-state-schema.json`, `assets/historical-state-schema.json`, `assets/structural-definitions.json`, `assets/structured-run-schema.json`, `assets/routing-result-schema.json`
-- `tests/test_structured.py`
-- `SKILL.md`, `CHANGELOG.md`, `references/structured-workflow.md`, `references/outputs.md`, `references/test-cases.md`
+## Gate C — Regression, documentation and traceability
 
-The changelog documents the corrective iteration. This report and `REVIEW_FINDINGS_RESOLUTION.md` record the release gate and traceability.
+**PASS — source commit `ba8d914`.**
 
-## Verification actually performed
+- Added focused tests for cross-entry duplicate evidence IDs, duplicate finding IDs, evidence-free hypotheses, dangling evidence and finding references in challenges/alternatives/open questions, inactive-only cycles, and a fixed all-twelve-role synthetic TAS import/export roundtrip with exact serialized equality and reference preservation.
+- Consolidated the configured role list into shared schema definitions; routing domains now come from configuration. The routing trace generator and validator use shared routing-decision logic. Bundled schema loading/checking is shared.
+- Updated structured workflow, outputs, test protocol and changelog for strict date format, supported reference fields, ownership-based remapping, nested identifier collisions, nonselective routing semantics, supported Python selector types, and validation assurance/error classifications.
+- Corrected the findings report to retain original IDs H1–H4, M1–M4 and L1–L2, add N1–N5 separately, and identify overlaps. Because the latest review file was unavailable, descriptions are explicit paraphrases based on accessible summaries, not verified verbatim text.
 
-- Reproduced the historical finding rejection, historical persona migration bypass, misleading strict-validation assurance, invalid migration success/echo behavior, remapping failures, malformed-status type error, strict date acceptance, and routing-trace weaknesses on rejected revision `2e9a47b`.
-- On the corrected source: `PYTHONDONTWRITEBYTECODE=1 python -m unittest discover -s tests -v` — **32 tests passed**.
-- Targeted strict-date regression: `PYTHONDONTWRITEBYTECODE=1 python -m unittest tests.test_structured.Tests.test_current_state_cli_reports_strict_validation_only_when_complete -v` — **1 test passed**.
+## Regression and verification results
+
+Final source suite:
+
+```text
+PYTHONDONTWRITEBYTECODE=1 python -m unittest discover -s tests -v
+Ran 47 tests — OK
+```
+
+Additional completed checks:
+
+- Targeted Gate A: 6 tests passed.
+- Targeted Gate B: 4 tests passed.
+- Targeted Gate C: 9 tests passed, including exhaustive 8,190-combination routing test.
 - `python -m compileall -q scripts tests` — passed.
-- All six JSON assets parsed; bundled schema references resolved without network through automated tests.
-- Historical-schema comparison against baseline — passed.
-- Exhaustive routing test — **8,190** nonempty selective/manual subsets passed.
-- Coverage measurement: NOT RUN; coverage tooling is unavailable.
-- Live installed-skill behavioral acceptance: **NOT RUN**.
-- Clean-extraction test and final package checksum: see release-candidate section below.
+- Every `assets/*.json` file parsed — passed.
+- `git diff --check` — passed.
+- Historical state schema equality against the 1.2.1 baseline — passed.
+- Explicit N1 control and strict-export case — invalid redirect rejected; B→A and consistent C→B→A accepted.
+- Coverage tooling — NOT RUN (not available).
+- Live installed-skill behavioral acceptance — **NOT RUN**.
+- Exact independent-review probes beyond the summarized reproduction — NOT RUN because the report was unavailable.
 
-## Acceptance traceability
+The synthetic TAS roundtrip is an automated structural fixture, not live behavioral acceptance or proof of semantic correctness.
 
-| Acceptance area | Result |
+## Acceptance and release gate
+
+| Area | Result |
 |---|---|
-| Historical states 1.0.0, 1.1.0, 1.1.2, 1.2.0 and 1.2.1 | PASS — automated compatibility fixtures; historical schema matches baseline |
-| Migration source restrictions and target integrity | PASS — positive/negative migration regressions |
-| Validation assurance and unavailable checks | PASS — CLI levels and failure modes covered |
-| Python package import and public validation exception | PASS — isolated package-import regression |
-| Evidence identity, provenance, references and malformed input | PASS — focused automated regressions |
-| Routing explanation determinism and consistency | PASS — focused tests and 8,190-combination regression |
-| Twelve persona definitions and architectural constraints | PASS — static consistency checks and existing tests; not a substitute for behavioral acceptance |
-| Corrected archive matches declared source and runs after extraction | PASS only after the clean-extraction result is recorded below |
-| Live installed-skill acceptance | NOT RUN |
-| Independent re-review | NOT RUN |
+| Gate A provenance attribution and transactional remapping | PASS |
+| Gate B migration status, validation classification, routing compatibility and trace integrity | PASS |
+| Gate C mandatory focused regression tests | PASS |
+| Exhaustive routing combinations | PASS — 8,190 |
+| Historical schema and version compatibility checks | PASS |
+| Full regression suite | PASS — 47 tests |
+| Complete original implementation-plan acceptance | NOT VERIFIED — plan unavailable |
+| Exact latest independent corrective-review traceability | BLOCKED — report unavailable; summaries recorded transparently |
+| Independent re-review of corrected source | NOT RUN |
+| Live installed-skill behavioral acceptance | NOT RUN |
 
-## Release candidate package
+Passing automated tests do not constitute release acceptance. Keep version 1.2.2 and candidate status; do not merge, tag, deploy or publish as a final release.
 
-- File: `skill_SaMPO_1_2_2.zip`
-- Source revision: `9134405f8822782e33b063ffd300ed5641c11ead`
-- Package-to-source correspondence: verified against files from that commit.
-- Clean extraction and complete automated suite: **32 tests passed**.
-- SHA-256: `80eb04cf69e03c1a2b293f11adb8018905a0624e44a2a3fa41450694929fdab3`
+## Package record
 
-The report and findings-resolution record remain separate from the installable archive. Do not treat the ZIP as an accepted release until independent re-review and live acceptance are complete.
-
-## Known limitations and unresolved release gates
-
-- The candidate has not undergone independent re-review of these corrections.
-- Live host installation and behavioral acceptance remain NOT RUN.
-- Automated structural tests do not establish factual accuracy, semantic quality, privacy compliance, or security assurance of model-generated analysis.
-- Coverage was not measured because the tool is unavailable.
-- No acceptance is claimed solely from passing automated tests.
+- Candidate filename: `skill_SaMPO_1_2_2_second-corrective.zip`
+- Packaged source: `ba8d914ae53ddfcc14796ff59497062ba83ab7ec`
+- Package-to-source file correspondence: to be verified after packaging.
+- Clean-extraction full test suite: to be run after packaging.
+- SHA-256: to be recorded after package generation.
+- Existing `skill_SaMPO_1_2_2.zip` is preserved and must not be overwritten absent explicit authorization.
 
 ## Rollback
 
-Retain the SaMPO 1.2.1 package and preserve existing state files unchanged. To roll back, reinstall that retained package and continue treating 1.2.2 exports as version-specific. Do not rewrite Git history; revert corrective commits only through a reviewed follow-up change.
+Retain the SaMPO 1.2.1 package and historical state files unchanged. To revert this corrective source, use reviewed revert commits; do not rewrite history. A 1.2.2 package remains a review candidate until independent and live acceptance gates pass.
