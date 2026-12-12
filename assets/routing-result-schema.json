@@ -1,0 +1,25 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "required": ["mode","domains","roles","decisions"],
+  "properties": {
+    "mode": {"enum": ["selective","full","manual","context"]},
+    "domains": {"type": "array", "uniqueItems": true, "items": {"type": "string"}},
+    "roles": {"type": "array", "uniqueItems": true, "items": {"enum": ["RTE","PM","SA","PO","SM","SD","JD","OP","QA","IS","BO","SEC"]}},
+    "decisions": {
+      "type": "array",
+      "minItems": 12,
+      "maxItems": 12,
+      "items": {
+        "type": "object",
+        "required": ["role","selected","reason_codes"],
+        "properties": {
+          "role": {"enum": ["RTE","PM","SA","PO","SM","SD","JD","OP","QA","IS","BO","SEC"]},
+          "selected": {"type": "boolean"},
+          "reason_codes": {"type": "array", "minItems": 1, "items": {"enum": ["domain_match","affected_practitioner","counter_perspective","manual_selection","full_mode","context_only","no_matching_rule","not_manually_selected"]}},
+          "matching_domains": {"type": "array", "uniqueItems": true, "items": {"type": "string"}}
+        }
+      }
+    }
+  }
+}
