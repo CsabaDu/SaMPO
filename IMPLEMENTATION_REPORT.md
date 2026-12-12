@@ -1,5 +1,10 @@
 # SaMPO 1.2.2 Implementation Report
 
+## Review correction
+- The delivered ZIP fails package-style `import scripts.structured`: its sibling imports resolve only when `scripts` is on `sys.path`. The existing tests missed this because they modify `sys.path`.
+- A subsequent local fix supports both package imports and direct script execution; the delivered ZIP does not contain that fix.
+- The acceptance classifications below have been corrected: the existing synthetic tests do not establish the full plan's mandatory matrix or historical compatibility. Independent review and complete verification are still required.
+
 ## Baseline
 - Baseline source commit: `31b1d667b1c0f55b5f55dbf8c7f07390d29a19ee`
 - Baseline branch: `main`
@@ -21,10 +26,10 @@
 ## Work package status
 | Work package | Status |
 |---|---|
-| WP2 Evidence Validation | PASS |
-| WP1 State Validation and Migration | PASS |
-| WP3 Explainable Role Routing | PASS |
-| WP4 Risk-based Automated and CLI Testing | PASS for executable checks; host behavioral gate NOT RUN |
+| WP2 Evidence Validation | NOT TESTED against all plan criteria |
+| WP1 State Validation and Migration | NOT TESTED against all plan criteria |
+| WP3 Explainable Role Routing | NOT TESTED against all plan criteria |
+| WP4 Risk-based Automated and CLI Testing | INCOMPLETE; host behavioral gate NOT RUN |
 
 ## Modified files and rationale
 - `scripts/validation.py`: shared evidence and remap validation.
@@ -51,6 +56,7 @@
 ## Test commands and results
 - Baseline: `python -m unittest discover -s tests -v` — 7 tests passed after dependency installation.
 - Final: `python -m unittest discover -s tests -v` — 17 tests passed.
+- After the local import fix: `PYTHONDONTWRITEBYTECODE=1 python -m unittest discover -s tests -v` — 18 tests passed, including an isolated package import.
 - `python -m compileall -q scripts tests` — passed.
 - JSON asset parse command — 4 files parsed successfully.
 - `python -m coverage --version` — coverage tooling unavailable, so coverage was not measured.
@@ -58,12 +64,13 @@
 ## Acceptance traceability
 | Criterion | Classification |
 |---|---|
-| AC-E evidence validation, exact merge and remapping | PASS |
-| AC-S state integrity and migration | PASS |
-| AC-R routing trace and persona preservation | PASS |
-| Mandatory automated negative/CLI/integration matrix | PASS with synthetic fixtures |
-| Historical 1.0.0 through 1.2.1 compatibility | PASS for executable fixtures |
-| Clean ZIP extraction and extracted suite | PASS; 17 tests passed after fresh extraction |
+| AC-E evidence validation, exact merge and remapping | NOT TESTED in full |
+| AC-S state integrity and migration | NOT TESTED in full |
+| AC-R routing trace and persona preservation | NOT TESTED in full |
+| Mandatory automated negative/CLI/integration matrix | NOT TESTED in full |
+| Historical 1.0.0 through 1.2.1 compatibility | NOT TESTED in full |
+| Clean ZIP extraction and extracted suite | PASS for 17 packaged tests; package import regression missed |
+| Delivered ZIP package import compatibility | FAIL |
 | Separate installed-skill live behavioral gate | NOT RUN; host installation not performed |
 
 ## Historical compatibility
@@ -74,6 +81,7 @@
 
 ## Known limitations
 - Live host behavioral acceptance, separate-model review and actual installed-skill execution remain NOT RUN.
+- The delivered ZIP predates the local package-import fix and should not be treated as an accepted release.
 - Coverage is not measured because coverage tooling is unavailable.
 - Structural validation is not factual, semantic, privacy or security assurance.
 - The uploaded 1.2.1 ZIP could not be revalidated because it was not present.

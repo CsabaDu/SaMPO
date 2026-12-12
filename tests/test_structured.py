@@ -5,6 +5,18 @@ from structured import route,deduplicate,validate_run,validate_state,ROLES,route
 from validation import validate_evidence_records
 from migration import migrate_state
 class Tests(unittest.TestCase):
+    def test_package_import_without_scripts_on_path(self):
+        root = Path(__file__).resolve().parents[1]
+        result = subprocess.run(
+            [sys.executable, '-I', '-c',
+             'import sys; sys.path.insert(0, sys.argv[1]); '
+             'from scripts.structured import route; '
+             'assert route("manual", manual=["QA"]) == ["QA"]',
+             str(root)],
+            capture_output=True, text=True,
+        )
+        self.assertEqual(result.returncode, 0, result.stderr)
+
     def test_routes(self):
         self.assertEqual(route('full'),ROLES)
         self.assertEqual(route('manual',manual=['QA']),['QA'])
