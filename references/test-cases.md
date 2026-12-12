@@ -25,6 +25,17 @@ These are acceptance specifications, not evidence of executed model tests.
 13. Material vulnerability with insufficient capacity: SEC identifies necessary controls and residual risk without cost or capacity judgments; SM assesses capacity; synthesis does not waive mandatory security constraints.
 14. Manual BO/SEC selection and full twelve-role routing; excluded SEC does not waive mandatory checks. Historical states retain original roles; new states accept BO and SEC.
 
+## Structural regression coverage
+The automated suite also checks:
+- Merge-provenance ownership: B→A succeeds when B is nested under A; B→unrelated C, unowned mappings, ambiguous ownership, cycles and dangling endpoints fail without mutating input. Consistent C→B→A chains succeed. Duplicate JSON object keys fail before remapping.
+- Supported `evidence_ids` references in findings, challenges, alternatives and open questions; unknown extension fields remain unchanged.
+- Strict date format and separate historical, strict-current, unknown-version, schema-failure, logical-failure and unavailable-dependency outcomes.
+- Schema-valid hypotheses without evidence, duplicate finding/evidence identifiers, and dangling evidence/finding references.
+- Deterministic routing and trace integrity, including nonselective domain handling and all 8,190 nonempty selective/manual subsets.
+- A fixed synthetic TAS fixture routed to all twelve personas and serialized/imported with complete state equality and preserved references.
+
+These are structural regression fixtures, not proof of semantic correctness or live behavioral acceptance.
+
 ## Separate host behavioral acceptance (NOT executable by this repository suite)
 This gate requires installing the candidate skill in a fresh host session with explicit user approval. Record for every case: prompt, actual output, reviewer, criterion, result (PASS/FAIL/NOT RUN), and any separate review model.
 

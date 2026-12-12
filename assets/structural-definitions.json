@@ -2,6 +2,9 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://sampo.local/structural-definitions.json",
   "$defs": {
+    "role": {
+      "enum": ["RTE", "PM", "SA", "PO", "SM", "SD", "JD", "OP", "QA", "IS", "BO", "SEC"]
+    },
     "evidence": {
       "type": "object",
       "required": ["id", "claim", "sources", "status"],
@@ -35,9 +38,7 @@
       "required": ["id", "role", "kind", "statement", "evidence_ids"],
       "properties": {
         "id": {"type": "string", "minLength": 1, "pattern": "\\S"},
-        "role": {
-          "enum": ["RTE", "PM", "SA", "PO", "SM", "SD", "JD", "OP", "QA", "IS", "BO", "SEC"]
-        },
+        "role": {"$ref": "#/$defs/role"},
         "kind": {
           "enum": ["fact", "reported", "inference", "hypothesis", "recommendation"]
         },

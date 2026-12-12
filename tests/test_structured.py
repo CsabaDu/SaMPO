@@ -148,6 +148,106 @@ class Tests(unittest.TestCase):
     def test_validation(self):
         d=dict(roles=['SM'],evidence=[dict(id='E1',claim='test',sources=['S1'],status='reported')],findings=[dict(id='F1',role='SM',kind='reported',statement='test',evidence_ids=['E1'])],no_findings_roles=[])
         self.assertTrue(validate_run(d)['valid']); d['findings'][0]['evidence_ids']=['E2']; self.assertFalse(validate_run(d)['valid']); d['findings']=[]; self.assertFalse(validate_run(d)['valid'])
+
+    def test_cross_entry_malformed_evidence_is_reported(self):
+        record=dict(id='E1',claim='synthetic',sources=['S1'],status='reported')
+        run=dict(
+            roles=['PM'],
+            evidence=[record,dict(record,sources=['S2'])],
+            findings=[dict(id='F1',role='PM',kind='reported',
+                           statement='synthetic',evidence_ids=['E1'])],
+            no_findings_roles=[],
+        )
+        result=validate_run(run)
+        self.assertFalse(result['valid'])
+        self.assertEqual(result['errors'],['DUPLICATE_EVIDENCE_ID'])
+
+    def test_duplicate_finding_identifier_is_isolated(self):
+        evidence=[dict(id='E1',claim='synthetic',sources=['S1'],status='reported')]
+        findings=[
+            dict(id='F1',role='PM',kind='reported',statement='first',evidence_ids=['E1']),
+            dict(id='F1',role='PM',kind='reported',statement='second',evidence_ids=['E1']),
+        ]
+        result=validate_run(dict(roles=['PM'],evidence=evidence,findings=findings,
+                                 no_findings_roles=[]))
+        self.assertFalse(result['valid'])
+        self.assertEqual(result['errors'],['INVALID_FINDING_ID'])
+
+    def test_hypothesis_without_evidence_is_structurally_allowed(self):
+        result=validate_run(dict(
+            roles=['PM'],evidence=[],
+            findings=[dict(id='F1',role='PM',kind='hypothesis',
+                           statement='Synthetic unverified possibility',
+                           evidence_ids=[])],
+            no_findings_roles=[],
+        ))
+        self.assertTrue(result['valid'],result['errors'])
+
+    def test_state_rejects_dangling_evidence_references_in_all_review_collections(self):
+        base=dict(version='1.2.2',run_id='R1',date='2026-01-01',scope='test',
+                  roles=[],evidence=[],findings=[],no_findings_roles=[],
+                  challenges=[],alternatives=[],open_questions=[],limitations=[])
+        for collection in ('challenges','alternatives','open_questions'):
+            for reference_field in ('evidence_ids','finding_ids'):
+                state=__import__('copy').deepcopy(base)
+                state[collection]=[{reference_field:['MISSING']}]
+                with self.subTest(collection=collection,reference=reference_field):
+                    with self.assertRaises(ValueError):
+                        validate_state(state)
+
+    def test_inactive_only_reference_cycle_is_rejected_as_cycle(self):
+        from validation import remap_references
+        evidence=[
+            dict(id='A',claim='A',sources=['A'],status='observed',
+                 merged_records=[
+                     dict(id='B',claim='B',sources=['B'],status='observed'),
+                     dict(id='C',claim='C',sources=['C'],status='observed'),
+                 ]),
+        ]
+        data=dict(evidence=evidence,findings=[{'evidence_ids':['B']}])
+        _,errors=remap_references(data,{'B':'C','C':'B'})
+        codes=[error['code'] for error in errors]
+        self.assertIn('CYCLIC_REMAP',codes)
+        self.assertNotIn('ACTIVE_REMAP_SOURCE',codes)
+
+    def test_complete_routed_synthetic_tas_export_import_roundtrip(self):
+        thesis='Thesis fixture: role-specific findings remain linked to source evidence.'
+        antithesis='Antithesis fixture: a counterargument tests the thesis against the same source.'
+        synthesis='Synthesis fixture: retain the supported conclusion and unresolved dissent.'
+        roles=route('full')
+        self.assertEqual(roles,ROLES)
+        evidence=[dict(id='E1',claim='Synthetic shared observation',sources=['S1'],
+                       status='reported')]
+        findings=[
+            dict(id='F-'+role,role=role,kind='reported',statement=thesis,
+                 evidence_ids=['E1'])
+            for role in roles
+        ]
+        state=dict(
+            version='1.2.2',run_id='synthetic-tas',date='2026-01-01',
+            scope='automated synthetic acceptance',roles=roles,evidence=evidence,
+            findings=findings,no_findings_roles=[],
+            challenges=[dict(id='C1',statement=antithesis,evidence_ids=['E1'],
+                             finding_ids=['F-SEC'])],
+            alternatives=[dict(id='A1',summary=synthesis,evidence_ids=['E1'],
+                               finding_ids=['F-BO','F-SEC'])],
+            open_questions=[dict(id='Q1',question='Synthetic unresolved question',
+                                 evidence_ids=['E1'],finding_ids=['F-SEC'])],
+            limitations=['Synthetic fixture; not live behavioral acceptance.'],
+            tas={'thesis':thesis,'antithesis':antithesis,'synthesis':synthesis},
+            routing=route_result('full'),
+        )
+        self.assertTrue(validate_run({key:state[key] for key in
+                                      ('roles','evidence','findings','no_findings_roles')})['valid'])
+        self.assertTrue(validate_state(state))
+        imported=json.loads(json.dumps(state))
+        self.assertEqual(imported,state)
+        self.assertEqual(imported['roles'],ROLES)
+        self.assertEqual(imported['challenges'][0]['evidence_ids'],['E1'])
+        self.assertEqual(imported['challenges'][0]['finding_ids'],['F-SEC'])
+        self.assertEqual(imported['alternatives'][0]['finding_ids'],['F-BO','F-SEC'])
+        self.assertEqual(imported['open_questions'][0]['evidence_ids'],['E1'])
+        self.assertEqual(imported['tas'],state['tas'])
     def test_legacy_state(self):
         d=dict(version='1.1.2',run_id='test',date='2026-01-01',scope='test',roles=[],evidence=[],findings=[],challenges=[],alternatives=[],open_questions=[],limitations=[])
         self.assertTrue(validate_state(d)); d['version']='1.2.0'; self.assertTrue(validate_state(d))
@@ -159,6 +259,12 @@ class Tests(unittest.TestCase):
         self.assertEqual(route('selective',domains=['cybersecurity']),['SA','SD','SEC'])
         self.assertEqual(route('selective',domains=['architecture']),['SA','SD'])
         self.assertEqual(route('manual',manual=['SEC','BO']),['BO','SEC'])
+
+    def test_role_schema_and_configuration_share_all_personas(self):
+        root=Path(__file__).resolve().parents[1]
+        configuration=json.loads((root/'assets'/'configuration.json').read_text())
+        definitions=json.loads((root/'assets'/'structural-definitions.json').read_text())
+        self.assertEqual(definitions['$defs']['role']['enum'],configuration['roles'])
     def test_persona_findings(self):
         d=dict(roles=['BO','SEC'],evidence=[],findings=[dict(id='F1',role='BO',kind='recommendation',statement='Assess business outcomes',evidence_ids=[])],no_findings_roles=['SEC'])
         self.assertTrue(validate_run(d)['valid'])

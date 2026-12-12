@@ -1,5 +1,12 @@
 # SaMPO 1.2.2 — Structural Integrity & Explainability
 
+## Second corrective iteration
+- Bind evidence remapping to preserved `merged_records` ownership; reject unrelated active targets, unowned IDs, conflicting transitive mappings, cycles and dangling references.
+- Reject duplicate JSON object keys at CLI input and leave failed remaps unchanged.
+- Separate schema, logical, unknown-version and unavailable-validation CLI diagnostics; make failed current-version migration flags accurate.
+- Restore the basic list-returning route API without `jsonschema`, support set inputs deterministically, and reject impossible routing traces.
+- Add isolated regressions for cross-entry evidence IDs, duplicate findings, hypotheses, state references and full twelve-role synthetic TAS export/import.
+
 ## Corrective iteration
 - Restore legacy finding readability under the historical 1.0.0–1.2.1 state contract; keep strict 1.2.2 requirements version-specific.
 - Gate migration on valid source and target contracts, preserving historical content and refusing to fabricate missing role coverage.

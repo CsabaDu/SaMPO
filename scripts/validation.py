@@ -4,6 +4,8 @@ import json
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
+CONFIG = json.loads((ROOT / "assets/configuration.json").read_text(encoding="utf-8"))
+CONFIGURED_ROLES = tuple(CONFIG["roles"])
 
 EVIDENCE_STATUSES = {"observed", "reported", "inferred", "hypothesis", "superseded", "conflicted"}
 FINDING_KINDS = {"fact", "reported", "inference", "hypothesis", "recommendation"}
@@ -260,15 +262,14 @@ def validate_finding_coverage(roles, evidence, findings, no_findings):
 
 
 def _configured_roles():
-    return ("RTE", "PM", "SA", "PO", "SM", "SD", "JD", "OP", "QA", "IS", "BO", "SEC")
+    return CONFIGURED_ROLES
 
 
-def _validate_schema(state, filename):
+def _bundled_schema_validator(filename):
     import jsonschema
     assets = ROOT / "assets"
     schema = json.loads((assets / filename).read_text(encoding="utf-8"))
     definitions = json.loads((assets / "structural-definitions.json").read_text(encoding="utf-8"))
-    jsonschema.Draft202012Validator.check_schema(schema)
     jsonschema.Draft202012Validator.check_schema(definitions)
     validator = jsonschema.validators.validator_for(schema)
     validator.check_schema(schema)
@@ -281,11 +282,15 @@ def _validate_schema(state, filename):
         store={"https://sampo.local/structural-definitions.json": definitions},
         handlers={"http": reject_remote, "https": reject_remote},
     )
-    validator(
+    return validator(
         schema,
         resolver=resolver,
         format_checker=jsonschema.FormatChecker(),
-    ).validate(state)
+    )
+
+
+def _validate_schema(state, filename):
+    _bundled_schema_validator(filename).validate(state)
 
 
 def validate_historical_state(state):

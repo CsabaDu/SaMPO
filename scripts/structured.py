@@ -8,7 +8,7 @@ from functools import lru_cache
 ROOT = Path(__file__).resolve().parents[1]
 CONFIG = json.loads((ROOT / 'assets/configuration.json').read_text())
 ROLES = CONFIG['roles']
-ROUTES = {'business':['PM','PO','BO'], 'strategic_business':['PM','BO'], 'cybersecurity':['SA','SD','SEC'], 'flow':['RTE','SM'], 'architecture':['SA','SD'], 'implementation':['SD','JD','PO'], 'capacity':['SM','SD'], 'operations':['OP','SD'], 'quality':['QA','SD'], 'knowledge':['JD','SM'], 'documentation':['OP','QA','JD'], 'infrastructure':['IS','SA']}
+ROUTES = CONFIG['routing_domains']
 
 
 class DuplicateJSONKeyError(ValueError):
@@ -28,12 +28,14 @@ if __package__:
     from .validation import (
         validate_evidence_records, remap_references, validate_finding_coverage,
         validate_historical_state, validate_current_state, validate_run_schema,
+        _bundled_schema_validator,
     )
     from .migration import SUPPORTED_VERSIONS, migrate_state
 else:
     from validation import (
         validate_evidence_records, remap_references, validate_finding_coverage,
         validate_historical_state, validate_current_state, validate_run_schema,
+        _bundled_schema_validator,
     )
     from migration import SUPPORTED_VERSIONS, migrate_state
 
@@ -76,19 +78,18 @@ def _routing_plan(mode, domains, manual, affected, counter):
     if counter_set - set(ROLES):
         raise ValueError('Unknown role')
 
-    selected_set = set()
     domain_by_role = {}
-    if mode == 'full':
-        selected_set = set(ROLES)
-    elif mode == 'manual':
-        selected_set = manual_set
-    elif mode == 'selective':
+    if mode == 'selective':
         for domain in domain_values:
             for role in ROUTES[domain]:
                 domain_by_role.setdefault(role, []).append(domain)
-        selected_set |= set(domain_by_role)
-        selected_set |= affected_set
-        selected_set |= counter_set
+    selected_set = {
+        role for role in ROLES
+        if _routing_decision(
+            role, mode, domain_by_role.get(role, []),
+            manual_set, affected_set, counter_set
+        )[0]
+    }
     if mode == 'manual' and not selected_set:
         raise ValueError('Invalid or empty role selection')
     if mode == 'selective' and not selected_set:
@@ -101,30 +102,18 @@ def _routing_plan(mode, domains, manual, affected, counter):
 def route_result(mode, domains=(), manual=(), affected=(), counter=()):
     """Return one deterministic routing decision per configured role."""
     (mode, domain_set, manual_set, affected_set, counter_set,
-     selected_set, domain_by_role) = _routing_plan(
+     _selected_set, domain_by_role) = _routing_plan(
         mode, domains, manual, affected, counter
     )
     decisions = []
     for role in ROLES:
-        if mode == 'full':
-            reasons = ['full_mode']
-        elif mode == 'context':
-            reasons = ['context_only']
-        elif mode == 'manual':
-            reasons = ['manual_selection'] if role in selected_set else ['not_manually_selected']
-        else:
-            reasons = []
-            if role in domain_by_role:
-                reasons.append('domain_match')
-            if role in affected_set:
-                reasons.append('affected_practitioner')
-            if role in counter_set:
-                reasons.append('counter_perspective')
-            if not reasons:
-                reasons.append('no_matching_rule')
-        entry = {'role': role, 'selected': role in selected_set, 'reason_codes': reasons}
-        if role in domain_by_role:
-            entry['matching_domains'] = sorted(set(domain_by_role[role]))
+        matching = sorted(set(domain_by_role.get(role, [])))
+        selected, reasons = _routing_decision(
+            role, mode, matching, manual_set, affected_set, counter_set
+        )
+        entry = {'role': role, 'selected': selected, 'reason_codes': reasons}
+        if matching:
+            entry['matching_domains'] = matching
         decisions.append(entry)
 
     roles = [entry['role'] for entry in decisions if entry['selected']]
@@ -143,6 +132,27 @@ def route(mode, domains=(), manual=(), affected=(), counter=()):
     plan = _routing_plan(mode, domains, manual, affected, counter)
     selected_set = plan[5]
     return [role for role in ROLES if role in selected_set]
+
+
+def _routing_decision(role, mode, matching_domains, manual, affected, counter):
+    if mode == 'full':
+        return True, ['full_mode']
+    if mode == 'context':
+        return False, ['context_only']
+    if mode == 'manual':
+        selected = role in manual
+        return selected, ['manual_selection' if selected else 'not_manually_selected']
+
+    reasons = []
+    if matching_domains:
+        reasons.append('domain_match')
+    if role in affected:
+        reasons.append('affected_practitioner')
+    if role in counter:
+        reasons.append('counter_perspective')
+    if not reasons:
+        reasons.append('no_matching_rule')
+    return bool(matching_domains or role in affected or role in counter), reasons
 
 
 def validate_routing_result(result, manual=(), affected=(), counter=()):
@@ -177,28 +187,14 @@ def validate_routing_result(result, manual=(), affected=(), counter=()):
     manual, affected, counter = set(manual), set(affected), set(counter)
     for decision in result['decisions']:
         role = decision['role']
-        matching = sorted(domain for domain in domains if role in ROUTES[domain])
+        matching = (sorted(domain for domain in domains if role in ROUTES[domain])
+                    if mode == 'selective' else [])
         expected_domains = matching if matching else None
         if decision.get('matching_domains') != expected_domains:
             raise ValueError('Routing domain trace mismatch')
-        if mode == 'full':
-            reasons, selected = ['full_mode'], True
-        elif mode == 'context':
-            reasons, selected = ['context_only'], False
-        elif mode == 'manual':
-            selected = role in manual
-            reasons = ['manual_selection'] if selected else ['not_manually_selected']
-        else:
-            reasons = []
-            if matching:
-                reasons.append('domain_match')
-            if role in affected:
-                reasons.append('affected_practitioner')
-            if role in counter:
-                reasons.append('counter_perspective')
-            if not reasons:
-                reasons.append('no_matching_rule')
-            selected = bool(matching or role in affected or role in counter)
+        selected, reasons = _routing_decision(
+            role, mode, matching, manual, affected, counter
+        )
         if decision['reason_codes'] != reasons or decision['selected'] != selected:
             raise ValueError('Routing reason mismatch')
     return True
@@ -206,10 +202,7 @@ def validate_routing_result(result, manual=(), affected=(), counter=()):
 
 @lru_cache(maxsize=1)
 def _routing_validator():
-    import jsonschema
-    schema = json.loads((ROOT/'assets/routing-result-schema.json').read_text(encoding='utf-8'))
-    jsonschema.Draft202012Validator.check_schema(schema)
-    return jsonschema.Draft202012Validator(schema)
+    return _bundled_schema_validator('routing-result-schema.json')
 
 def deduplicate(records):
     if not isinstance(records, list):
