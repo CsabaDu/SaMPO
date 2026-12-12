@@ -1,5 +1,13 @@
 # SaMPO 1.2.2 — Structural Integrity & Explainability
 
+## Corrective iteration
+- Restore legacy finding readability under the historical 1.0.0–1.2.1 state contract; keep strict 1.2.2 requirements version-specific.
+- Gate migration on valid source and target contracts, preserving historical content and refusing to fabricate missing role coverage.
+- Report historical compatibility, strict-current validation, and unavailable checks distinctly; reject malformed strict dates.
+- Harden evidence reference remapping, routing trace consistency, malformed status handling, and offline schema validation.
+- Preserve package-style Python imports and the public `validate_run` schema-exception behavior.
+- Extend regression verification to migration, CLI failures, API compatibility, and exhaustive routing subsets. This is a release candidate; live installed-skill acceptance remains NOT RUN.
+
 ## Added
 - Shared evidence validation for IDs, claims, sources, statuses, origins and nested merged records.
 - Exact identity deduplication with provenance-preserving merge maps and reference remapping.
@@ -8,13 +16,19 @@
 - Deterministic routing trace output for all twelve personas with stable reason codes.
 - Sanitized CLI diagnostics and offline bundled JSON Schema validation.
 - Risk-based unit, negative, migration and CLI subprocess coverage.
+- Preserved historical state schema and explicitly separated compatibility from strict current validation.
+- Offline shared evidence/finding schema definitions used by both run and state validators.
+- Complete target validation before migration; invalid migration inputs fail without echoing user data.
+- Strict routing trace consistency checks, robust remapping of known reference collections, and an end-to-end synthetic structural flow.
 
 ## Compatibility
 - Preserved 1.0.0, 1.1.0, 1.1.2, 1.2.0 and 1.2.1 historical readability.
 - Historical states remain readable without retroactively adding personas or evidence.
 - Strict export requires 1.2.2 validation; historical readability does not imply strict integrity.
 - Preserved the existing `route`, `deduplicate`, `validate-run` and `validate-state` Python APIs.
+- Preserved package-style imports and `validate_run` JSON Schema exception behavior.
 
 ## Limits
 - Semantic accuracy, relevance, privacy compliance and security assurance remain model-level checks.
 - Live installed-skill behavioral acceptance requires separate host execution with user approval.
+- Historical state API success indicates historical compatibility only; only `validation_level: strict_current` indicates complete 1.2.2 checks.
