@@ -1,6 +1,6 @@
 # SaMPO (SAFe Multi-Perspective Orchestrator)
 
-**Version:** 1.2.1 | **Runtime:** ChatGPT Skill | **Input:** Mixed | **Output:** Chat and downloadable artifacts
+**Version:** 1.2.2 | **Runtime:** ChatGPT Skill | **Input:** Mixed | **Output:** Chat and downloadable artifacts
 
 ## 1. Purpose
 

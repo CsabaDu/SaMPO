@@ -24,3 +24,23 @@ These are acceptance specifications, not evidence of executed model tests.
 12. Strategic market opportunity: BO assesses high-level value and context without technical prescriptions; PM retains product focus.
 13. Material vulnerability with insufficient capacity: SEC identifies necessary controls and residual risk without cost or capacity judgments; SM assesses capacity; synthesis does not waive mandatory security constraints.
 14. Manual BO/SEC selection and full twelve-role routing; excluded SEC does not waive mandatory checks. Historical states retain original roles; new states accept BO and SEC.
+
+## Separate host behavioral acceptance (NOT executable by this repository suite)
+This gate requires installing the candidate skill in a fresh host session with explicit user approval. Record for every case: prompt, actual output, reviewer, criterion, result (PASS/FAIL/NOT RUN), and any separate review model.
+
+Execute fresh-session checks for:
+- selective, full, manual and context routing;
+- routing trace completeness and deterministic explanations;
+- BO strategic/high-level business findings with no technical prescriptions;
+- SEC technical security findings independent of capacity, budget and cost;
+- unverified claims, synthetic vulnerabilities and evidence limitations;
+- BO-SEC disagreement preserved through TAS;
+- mandatory security gate with SEC manually excluded;
+- implicit material security recognized through the cybersecurity domain;
+- no double counting of overlapping roles;
+- privacy screening before script input;
+- missing connector and jsonschema fallback behavior;
+- historical 1.0.0 through 1.2.1 import and 1.2.2 strict export;
+- current-user language policy and synthetic artifact output.
+
+Simulated or static checks do not substitute for this host gate. Mark NOT RUN if installation or live host execution is unavailable.
