@@ -33,6 +33,10 @@ The automated suite also checks:
 - Schema-valid hypotheses without evidence, duplicate finding/evidence identifiers, and dangling evidence/finding references.
 - Deterministic routing and trace integrity, including nonselective domain handling and all 8,190 nonempty selective/manual subsets.
 - A fixed synthetic TAS fixture routed to all twelve personas and serialized/imported with complete state equality and preserved references.
+- Exact shared-dictionary alias controls keep extension `evidence_ids` unchanged while only supported findings and review collections are remapped.
+- Parameterized malformed-evidence matrices cover deduplicate, validate-run and strict validate-state entry points.
+- Complete merge → remap across every supported reference collection → validate-run → strict export → JSON import → equality → validate-state integration.
+- `validate-run` CLI schema, logical, successful and unavailable-dependency diagnostics are isolated and preserve the Python exception contract.
 
 These are structural regression fixtures, not proof of semantic correctness or live behavioral acceptance.
 

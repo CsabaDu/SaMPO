@@ -55,13 +55,38 @@ Targeted Gate B reproductions and regression cases passed. Full suite after Gate
 - Updated structured workflow, outputs, test protocol and changelog for strict date format, supported reference fields, ownership-based remapping, nested identifier collisions, nonselective routing semantics, supported Python selector types, and validation assurance/error classifications.
 - Corrected the findings report to retain original IDs H1–H4, M1–M4 and L1–L2, add N1–N5 separately, and identify overlaps. Because the latest review file was unavailable, descriptions are explicit paraphrases based on accessible summaries, not verified verbatim text.
 
+## Third corrective iteration
+
+**F1 — Shared mutable object isolation**
+
+- Reproduced the exact alias: shared finding/extension dictionary changed the extension evidence IDs from `['B']` to `['A']` through remapping.
+- Changed remapping to clone mutable dictionary/list/tuple/set graphs without preserving internal aliases before supported field writes.
+- Verified input immutability, output remapping and strict state validation. Extension data sharing the finding remains unchanged.
+
+**M3 — Mandatory regression coverage**
+
+- Added cross-entry malformed-evidence coverage across deduplicate, validate-run and strict validate-state.
+- Added one full-role merge/remap/TAS/export/import/equality roundtrip across findings, challenges, alternatives and open_questions.
+- All 47 pre-existing tests remain present and passing; the suite now contains 52 tests.
+
+**N3 — validate-run CLI diagnostics**
+
+- Reproduced `{}` returning generic `VALIDATION_ERROR`.
+- Added distinct sanitized CLI codes for `SCHEMA_VALIDATION_FAILED`, `LOGICAL_VALIDATION_FAILED`, and `VALIDATION_DEPENDENCY_MISSING`.
+- Preserved `validate_run` JSON Schema exception behavior and its logical `valid/errors/checks` result shape.
+
+**Low-risk routing consistency**
+
+- Standalone trace validation now accepts frozenset selector inputs.
+- Domain order is normalized semantically while generated nonselective traces retain an empty domain list.
+
 ## Regression and verification results
 
 Final source suite:
 
 ```text
 PYTHONDONTWRITEBYTECODE=1 python -m unittest discover -s tests -v
-Ran 47 tests — OK
+Ran 52 tests — OK
 ```
 
 Additional completed checks:
@@ -69,6 +94,7 @@ Additional completed checks:
 - Targeted Gate A: 6 tests passed.
 - Targeted Gate B: 4 tests passed.
 - Targeted Gate C: 9 tests passed, including exhaustive 8,190-combination routing test.
+- Third corrective: exact alias reproduction pass; malformed-evidence matrix pass; complete routed integration pass; validate-run CLI diagnostic pass.
 - `python -m compileall -q scripts tests` — passed.
 - Every `assets/*.json` file parsed — passed.
 - `git diff --check` — passed.
@@ -89,7 +115,10 @@ The synthetic TAS roundtrip is an automated structural fixture, not live behavio
 | Gate C mandatory focused regression tests | PASS |
 | Exhaustive routing combinations | PASS — 8,190 |
 | Historical schema and version compatibility checks | PASS |
-| Full regression suite | PASS — 47 tests |
+| Full regression suite | PASS — 52 tests |
+| Third-review F1 alias isolation | PASS |
+| Third-review M3 missing regressions | PASS |
+| Third-review N3 validate-run CLI diagnostics | PASS |
 | Complete original implementation-plan acceptance | NOT VERIFIED — plan unavailable |
 | Exact latest independent corrective-review traceability | BLOCKED — report unavailable; summaries recorded transparently |
 | Independent re-review of corrected source | NOT RUN |
@@ -105,6 +134,15 @@ Passing automated tests do not constitute release acceptance. Keep version 1.2.2
 - Clean-extraction full test suite: **47 tests passed**.
 - SHA-256: `3e36bd46af6fc09374d1d138f1bd29065057f5eb40312b4d7dd6aa75d1a0c63c`
 - Existing `skill_SaMPO_1_2_2.zip` is preserved and must not be overwritten absent explicit authorization.
+
+## Third corrective candidate
+
+- Candidate filename: `skill_SaMPO_1_2_2_third-corrective.zip`
+- Packaging source: to be recorded after the documentation-only correction commit.
+- Package-to-source correspondence: to be verified after packaging.
+- Clean-extraction suite: to be run after packaging.
+- SHA-256: to be recorded after package generation.
+- No delivery branch update or publication is authorized at this stage.
 
 ## Rollback
 

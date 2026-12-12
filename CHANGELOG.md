@@ -1,5 +1,11 @@
 # SaMPO 1.2.2 — Structural Integrity & Explainability
 
+## Third corrective iteration
+- Isolate mutable dictionary/list graph aliases before evidence-reference remapping so shared extension objects retain their original values.
+- Add cross-entry malformed-evidence and full routed merge/remap/TAS/export/import equality regressions.
+- Return `SCHEMA_VALIDATION_FAILED` for `validate-run` CLI schema failures and preserve logical/dependency distinctions.
+- Accept frozenset routing selectors in standalone trace validation and document canonical nonselective domain semantics.
+
 ## Second corrective iteration
 - Bind evidence remapping to preserved `merged_records` ownership; reject unrelated active targets, unowned IDs, conflicting transitive mappings, cycles and dangling references.
 - Reject duplicate JSON object keys at CLI input and leave failed remaps unchanged.
