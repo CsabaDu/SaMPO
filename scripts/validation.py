@@ -88,10 +88,23 @@ def validate_evidence_records(records, base="evidence"):
     return errors
 
 
+def _isolate_mutable_graph(value):
+    """Clone dictionaries and lists without preserving internal aliases."""
+    if isinstance(value, dict):
+        return {key: _isolate_mutable_graph(item) for key, item in value.items()}
+    if isinstance(value, list):
+        return [_isolate_mutable_graph(item) for item in value]
+    if isinstance(value, tuple):
+        return tuple(_isolate_mutable_graph(item) for item in value)
+    if isinstance(value, set):
+        return {_isolate_mutable_graph(item) for item in value}
+    return copy.deepcopy(value)
+
+
 def remap_references(value, merge_map):
     """Remap references in supported finding and review-item collections."""
-    original = copy.deepcopy(value)
-    resolved = copy.deepcopy(value)
+    original = _isolate_mutable_graph(value)
+    resolved = _isolate_mutable_graph(value)
     evidence = resolved.get("evidence", []) if isinstance(resolved, dict) else []
     evidence_errors = validate_evidence_records(evidence)
     if evidence_errors:
