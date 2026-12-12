@@ -244,6 +244,8 @@ class Tests(unittest.TestCase):
         self.assertEqual(remapped['extension']['evidence_ids'],['C'])
         with self.assertRaises(ValueError):
             remap_evidence_references(transitive,{'C':[]})
+        with self.assertRaises(ValueError):
+            remap_evidence_references(transitive,{'C':'B','B':[]})
     def test_strict_state_rejects_malformed_references_and_coverage(self):
         evidence=[dict(id='E1',claim='test',sources=['S1'],status='observed')]
         findings=[dict(id='F1',role='SM',kind='fact',statement='test',evidence_ids=['E1'])]
