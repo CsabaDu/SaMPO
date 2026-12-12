@@ -66,4 +66,6 @@ The re-review described six original findings as resolved and four as partially 
 
 - Corrective source: `13c68cc5de48d1915a5a02fd4df868181d1c292f`.
 - Candidate filename: `skill_SaMPO_1_2_2_third-corrective.zip`.
-- Package and clean-extraction verification remain to be recorded for the final candidate.
+- Package-to-source correspondence: 21/21 files identical.
+- Clean extraction: 52/52 tests passed.
+- SHA-256: `29b465126080b8e6df4b4de87b6b75afeb9cf0a70e506353cdfa439169a64cba`.

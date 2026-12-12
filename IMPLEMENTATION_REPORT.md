@@ -139,9 +139,9 @@ Passing automated tests do not constitute release acceptance. Keep version 1.2.2
 
 - Candidate filename: `skill_SaMPO_1_2_2_third-corrective.zip`
 - Packaging source: `13c68cc5de48d1915a5a02fd4df868181d1c292f`
-- Package-to-source correspondence: to be verified after packaging.
-- Clean-extraction suite: to be run after packaging.
-- SHA-256: to be recorded after package generation.
+- Package-to-source correspondence: **21/21 files byte-identical**
+- Clean-extraction suite: **52 tests passed**
+- SHA-256: `29b465126080b8e6df4b4de87b6b75afeb9cf0a70e506353cdfa439169a64cba`
 - No delivery branch update or publication is authorized at this stage.
 
 ## Rollback
