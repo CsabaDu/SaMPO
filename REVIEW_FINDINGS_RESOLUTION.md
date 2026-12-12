@@ -61,3 +61,9 @@ The re-review described six original findings as resolved and four as partially 
 - Fresh extraction test run: 47 tests passed.
 - SHA-256: `3e36bd46af6fc09374d1d138f1bd29065057f5eb40312b4d7dd6aa75d1a0c63c`.
 - The existing rejected archive was not overwritten; no delivery artifact was published.
+
+## Third corrective source
+
+- Corrective source: `13c68cc5de48d1915a5a02fd4df868181d1c292f`.
+- Candidate filename: `skill_SaMPO_1_2_2_third-corrective.zip`.
+- Package and clean-extraction verification remain to be recorded for the final candidate.

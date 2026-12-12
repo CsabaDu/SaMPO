@@ -120,7 +120,7 @@ The synthetic TAS roundtrip is an automated structural fixture, not live behavio
 | Third-review M3 missing regressions | PASS |
 | Third-review N3 validate-run CLI diagnostics | PASS |
 | Complete original implementation-plan acceptance | NOT VERIFIED — plan unavailable |
-| Exact latest independent corrective-review traceability | BLOCKED — report unavailable; summaries recorded transparently |
+| Exact latest independent corrective-review traceability | PASS — F1, M3 and N3 reconciled to supplied third report |
 | Independent re-review of corrected source | NOT RUN |
 | Live installed-skill behavioral acceptance | NOT RUN |
 
@@ -138,7 +138,7 @@ Passing automated tests do not constitute release acceptance. Keep version 1.2.2
 ## Third corrective candidate
 
 - Candidate filename: `skill_SaMPO_1_2_2_third-corrective.zip`
-- Packaging source: to be recorded after the documentation-only correction commit.
+- Packaging source: `13c68cc5de48d1915a5a02fd4df868181d1c292f`
 - Package-to-source correspondence: to be verified after packaging.
 - Clean-extraction suite: to be run after packaging.
 - SHA-256: to be recorded after package generation.
