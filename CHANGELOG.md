@@ -1,5 +1,13 @@
 # SaMPO 1.2.2 — Structural Integrity & Explainability
 
+## Corrective iteration
+- Restore legacy finding readability under the historical 1.0.0–1.2.1 state contract; keep strict 1.2.2 requirements version-specific.
+- Gate migration on valid source and target contracts, preserving historical content and refusing to fabricate missing role coverage.
+- Report historical compatibility, strict-current validation, and unavailable checks distinctly; reject malformed strict dates.
+- Harden evidence reference remapping, routing trace consistency, malformed status handling, and offline schema validation.
+- Preserve package-style Python imports and the public `validate_run` schema-exception behavior.
+- Extend regression verification to migration, CLI failures, API compatibility, and exhaustive routing subsets. This is a release candidate; live installed-skill acceptance remains NOT RUN.
+
 ## Added
 - Shared evidence validation for IDs, claims, sources, statuses, origins and nested merged records.
 - Exact identity deduplication with provenance-preserving merge maps and reference remapping.
