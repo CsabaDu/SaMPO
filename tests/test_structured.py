@@ -162,6 +162,66 @@ class Tests(unittest.TestCase):
         self.assertFalse(result['valid'])
         self.assertEqual(result['errors'],['DUPLICATE_EVIDENCE_ID'])
 
+    def test_shared_extension_dictionary_is_detached_by_remap(self):
+        a=dict(id='A',claim='same',sources=['S'],status='reported')
+        a['merged_records']=[dict(a,id='B')]
+        finding=dict(id='F',role='PM',kind='reported',
+                     statement='same',evidence_ids=['B'])
+        state=dict(version='1.2.2',run_id='R',date='2026-01-01',scope='S',
+                   roles=['PM'],no_findings_roles=[],evidence=[a],
+                   findings=[finding],challenges=[],alternatives=[],
+                   open_questions=[],limitations=[],extension=finding)
+        before=__import__('copy').deepcopy(state)
+        out=remap_evidence_references(state,{'B':'A'})
+        self.assertEqual(state,before)
+        self.assertEqual(out['findings'][0]['evidence_ids'],['A'])
+        self.assertEqual(out['extension']['evidence_ids'],['B'])
+        self.assertTrue(validate_state(out))
+
+    def test_malformed_evidence_matrix_reaches_all_strict_entry_points(self):
+        import jsonschema
+        base=dict(id='E1',claim='synthetic',sources=['S1'],status='reported')
+        malformed=[
+            [dict(base,id=' ')],
+            [dict(base,claim=' ')],
+            [dict(base,sources=[])],
+            [dict(base,sources=[' '])],
+            [dict(base,status='invalid')],
+            [dict(base,status=['reported'])],
+            [dict(base,sources='S1')],
+            [dict(base,id=None)],
+            [dict(base,claim=None)],
+            [dict(base,origins=[' '])],
+            [dict(base,origins='S1')],
+            [dict(base,entity=None)],
+            [dict(base,merged_records='bad')],
+            [dict(base,merged_records=[None])],
+            [dict(base,merged_records=[dict(base,id='E1')])],
+            [base,dict(base)],
+            [dict(base,merged_records=[dict(base,id='NEST') ,
+                                        dict(base,id='NEST')])],
+            [dict(base,merged_records=[dict(base,id='NEST',
+                                            merged_records=[{'id':'NEST'}])])],
+        ]
+        for evidence in malformed:
+            with self.subTest(evidence=evidence):
+                evidence_list=evidence if isinstance(evidence,list) else [evidence]
+                with self.assertRaises((ValueError,jsonschema.ValidationError)):
+                    deduplicate(evidence_list)
+                run=dict(roles=['PM'],evidence=evidence_list,findings=[],
+                         no_findings_roles=['PM'])
+                try:
+                    run_result=validate_run(run)
+                    self.assertFalse(run_result['valid'])
+                except (ValueError,jsonschema.ValidationError):
+                    pass
+                state=dict(version='1.2.2',run_id='R1',date='2026-01-01',
+                           scope='test',roles=['PM'],evidence=evidence_list,
+                           findings=[],no_findings_roles=['PM'],challenges=[],
+                           alternatives=[],open_questions=[],limitations=[])
+                with self.assertRaises((ValueError,jsonschema.ValidationError)):
+                    validate_state(state)
+
     def test_duplicate_finding_identifier_is_isolated(self):
         evidence=[dict(id='E1',claim='synthetic',sources=['S1'],status='reported')]
         findings=[
@@ -590,6 +650,41 @@ class Tests(unittest.TestCase):
         import jsonschema
         with self.assertRaises(jsonschema.ValidationError):
             validate_run({})
+
+    def test_validate_run_cli_schema_logical_and_dependency_diagnostics(self):
+        script=Path(__file__).resolve().parents[1]/'scripts'/'structured.py'
+        cases={
+            'schema':{},
+            'logical':dict(roles=['PM'],evidence=[],
+                           findings=[],no_findings_roles=[]),
+            'success':dict(roles=['PM'],evidence=[],
+                           findings=[],no_findings_roles=['PM']),
+        }
+        with tempfile.TemporaryDirectory() as td:
+            for name,payload in cases.items():
+                path=Path(td)/(name+'.json')
+                path.write_text(json.dumps(payload),encoding='utf-8')
+                result=subprocess.run([sys.executable,str(script),
+                                       'validate-run',str(path)],
+                                      capture_output=True,text=True)
+                output=json.loads(result.stdout)
+                if name=='schema':
+                    self.assertEqual(result.returncode,1)
+                    self.assertEqual(output['error_code'],'SCHEMA_VALIDATION_FAILED')
+                elif name=='logical':
+                    self.assertEqual(result.returncode,1)
+                    self.assertEqual(output['error_code'],'LOGICAL_VALIDATION_FAILED')
+                else:
+                    self.assertEqual(result.returncode,0)
+                    self.assertTrue(output['valid'])
+            path=Path(td)/'dependency.json'
+            path.write_text(json.dumps(cases['schema']),encoding='utf-8')
+            unavailable=subprocess.run([sys.executable,'-S',str(script),
+                                        'validate-run',str(path)],
+                                       capture_output=True,text=True)
+            self.assertEqual(unavailable.returncode,1)
+            self.assertEqual(json.loads(unavailable.stdout)['error_code'],
+                             'VALIDATION_DEPENDENCY_MISSING')
     def test_routing_detail_complete_deterministic(self):
         first=route_result('capacity' if False else 'selective',domains=['capacity'])
         second=route_result('selective',domains=['capacity'])
@@ -661,6 +756,18 @@ class Tests(unittest.TestCase):
             'matching_domains']=['business']
         with self.assertRaises(ValueError):
             validate_routing_result(mismatched)
+
+    def test_routing_trace_normalizes_domains_and_accepts_frozenset_selectors(self):
+        from structured import validate_routing_result
+        trace=route_result('selective',
+                           domains=['capacity','business'])
+        reversed_trace=__import__('copy').deepcopy(trace)
+        reversed_trace['domains']=list(reversed(trace['domains']))
+        self.assertTrue(validate_routing_result(reversed_trace))
+
+        manual=route_result('manual',manual=frozenset({'SEC','BO'}))
+        self.assertTrue(validate_routing_result(manual,
+                                               manual=frozenset({'SEC','BO'})))
 
         mismatched=route_result('selective',domains=['capacity'])
         next(d for d in mismatched['decisions'] if d['role']=='SM')[
@@ -778,4 +885,56 @@ class Tests(unittest.TestCase):
                    challenges=[],alternatives=[],open_questions=[],limitations=[])
         serialized=json.loads(json.dumps(state))
         self.assertTrue(validate_state(serialized))
+
+    def test_complete_routed_merge_remap_tas_import_export_roundtrip(self):
+        evidence=[
+            dict(id='E1',claim='Synthetic complete event',entity='System',
+                 event_date='2026-01-01',scope='test',status='reported',
+                 event_id='I1',sources=['S1']),
+            dict(id='E2',claim='Synthetic complete event',entity='System',
+                 event_date='2026-01-01',scope='test',status='reported',
+                 event_id='I1',sources=['S2']),
+        ]
+        roles=route('full')
+        deduped=deduplicate(evidence)
+        self.assertEqual(deduped['merge_map'],{'E2':'E1'})
+        thesis='Fixed thesis for complete routed structural integration.'
+        antithesis='Fixed antithesis challenges the thesis.'
+        synthesis='Fixed synthesis preserves dissent and supported evidence.'
+        run=dict(
+            roles=roles,
+            evidence=deduped['evidence'],
+            findings=[
+                dict(id='F-'+role,role=role,kind='reported',
+                     statement='Fixed role finding',
+                     evidence_ids=['E2'])
+                for role in roles
+            ],
+            no_findings_roles=[],
+            challenges=[dict(id='C1',statement=antithesis,
+                             evidence_ids=['E2'],finding_ids=['F-SEC'])],
+            alternatives=[dict(id='A1',summary=synthesis,
+                               evidence_ids=['E2'],
+                               finding_ids=['F-BO','F-SEC'])],
+            open_questions=[dict(id='Q1',question='Fixed open question',
+                                 evidence_ids=['E2'],finding_ids=['F-SEC'])],
+            tas={'thesis':thesis,'antithesis':antithesis,'synthesis':synthesis},
+        )
+        remapped=remap_evidence_references(run,deduped['merge_map'])
+        self.assertTrue(validate_run(remapped)['valid'])
+        for collection in ('findings','challenges','alternatives','open_questions'):
+            items=remapped[collection]
+            for item in items:
+                self.assertEqual(item['evidence_ids'],['E1'])
+        state=dict(version='1.2.2',run_id='complete-tas',date='2026-01-01',
+                   scope='test',roles=remapped['roles'],
+                   evidence=remapped['evidence'],findings=remapped['findings'],
+                   no_findings_roles=[],challenges=remapped['challenges'],
+                   alternatives=remapped['alternatives'],
+                   open_questions=remapped['open_questions'],
+                   limitations=['Synthetic fixture only'],tas=remapped['tas'])
+        self.assertTrue(validate_state(state))
+        imported=json.loads(json.dumps(state))
+        self.assertEqual(imported,state)
+        self.assertTrue(validate_state(imported))
 if __name__=='__main__': unittest.main()
