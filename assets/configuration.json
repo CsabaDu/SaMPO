@@ -1,8 +1,22 @@
 {
-  "version": "1.2.1",
+  "version": "1.2.2",
   "input": "mixed",
   "routing": "hybrid",
   "default_routing": "selective",
+  "routing_domains": {
+    "business": ["PM", "PO", "BO"],
+    "strategic_business": ["PM", "BO"],
+    "cybersecurity": ["SA", "SD", "SEC"],
+    "flow": ["RTE", "SM"],
+    "architecture": ["SA", "SD"],
+    "implementation": ["SD", "JD", "PO"],
+    "capacity": ["SM", "SD"],
+    "operations": ["OP", "SD"],
+    "quality": ["QA", "SD"],
+    "knowledge": ["JD", "SM"],
+    "documentation": ["OP", "QA", "JD"],
+    "infrastructure": ["IS", "SA"]
+  },
   "roles": [
     "RTE",
     "PM",
