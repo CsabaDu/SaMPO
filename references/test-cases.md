@@ -40,6 +40,8 @@ The automated suite also checks:
 
 These are structural regression fixtures, not proof of semantic correctness or live behavioral acceptance.
 
+See [RC1 Lean cases](lean-acceptance.md) for additional host scenarios.
+
 ## Separate host behavioral acceptance (NOT executable by this repository suite)
 This gate requires installing the candidate skill in a fresh host session with explicit user approval. Record for every case: prompt, actual output, reviewer, criterion, result (PASS/FAIL/NOT RUN), and any separate review model.
 

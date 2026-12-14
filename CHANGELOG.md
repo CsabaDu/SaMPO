@@ -1,9 +1,10 @@
-# SaMPO 1.3.0 — Lean Orchestration & Lean Output
+# SaMPO 1.3.0 RC1 — Lean Orchestration & Lean Output
 
 - Adaptive processing depth and independent output detail.
 - Progressive reference loading, shared evidence and early exit after complete review.
 - Preserve mandatory safeguards and strict 1.2.2 state contract.
-- Live behavioral acceptance pending.
+- Resolve role scope independently of depth and output. Specify cycle evidence, safe reuse and invalidation.
+- Add contract tests and a live acceptance matrix. Live behavioral acceptance pending.
 
 # SaMPO 1.2.2 — Structural Integrity & Explainability
 
