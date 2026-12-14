@@ -4,7 +4,23 @@
 
 ## Lean orchestration (1.3.0)
 
-Adaptive Fast Path, Selective TAS and Deep TAS reduce unnecessary processing. Lean is the default output; Standard and Audit are optional. Mandatory safeguards remain unchanged. The state contract remains 1.2.2. See [Lean workflow](references/lean.md). Previous acceptance results below apply to 1.2.2 only; live 1.3.0 acceptance is pending.
+SaMPO chooses the depth of analysis independently of the level of detail in the answer. A short recommendation can still require a detailed security assessment. See the [Lean workflow](references/lean.md) and [1.3.0 test results](#15-quality-assurance-for-130).
+
+| Processing depth | When SaMPO uses it |
+|---|---|
+| Fast Path | Low-risk explanations, formatting and simple context processing without substantive judgment or state operations. No specialist analysis or TAS cycles. |
+| Selective TAS | Routine decisions and Quick requests. The selected roles share one evidence set and challenge material findings. |
+| Deep TAS | Full requests, complex decisions, material security risks or conflicting evidence. Deep alone does not activate every role. |
+
+**Lean** is the default output. It leads with the answer and preserves material evidence, disagreement, risk and uncertainty. **Standard** adds context, counterarguments and prioritized questions. **Audit** adds routing decisions, evidence-linked findings, review cycles, challenge dispositions and validation status.
+
+For example, try this request.
+
+> Quick, Lean. A mandatory customer isolation test failed. Should we launch?
+
+SaMPO should hold the launch and explain what must be verified before reconsideration. Replacing Lean with Audit should expose more of the review while preserving the decision. Manual routing respects the specified role list. Mandatory checks still apply even when a specialist is excluded.
+
+SaMPO loads references as needed and stops after one complete review cycle when further progress requires new evidence. It uses a second cycle when available evidence can resolve an open challenge. The default maximum remains two. Unchanged validated results can be reused within a run. Revalidate changed findings and affected references. Every state import and export requires a complete check. The portable state schema remains **1.2.2**.
 
 ## 1. Purpose
 
@@ -17,13 +33,17 @@ The twelve agents are simulated role perspectives within one model, not independ
 ```mermaid
 flowchart TD
     A[Supplied or authorized context] --> B[Privacy and scope screening]
-    B --> C[Context Processing: normalize and deduplicate]
+    B --> K{Substantive analysis?}
+    K -->|No| L[Applicable context and state checks]
+    L --> H
+    K -->|Yes| C[Context Processing: normalize and deduplicate]
     C --> D[Master Orchestrator: select roles]
     D --> E[Thesis: role-specific findings]
     E --> F[Antithesis: challenge findings]
     F --> G[Synthesis: reconcile and preserve dissent]
     G --> H[Quality Gate]
-    H -->|Corrections needed| F
+    H -->|Corrections needed| M[Correct and recheck within the review limit]
+    M --> H
     H -->|Validated or limitations disclosed| I[Requested outputs]
     I --> J[Optional portable JSON state]
 ```
@@ -61,7 +81,7 @@ The PO is the only reference-team role evaluating business value. Capacity is pr
 | Routing | Hybrid; selective by default, full or manual overrides |
 | State | Configurable; stateless by default |
 | Output | Both chat and requested downloadable artifacts |
-| Review cycles | Two by default |
+| Review cycles | Up to two for TAS by default |
 | Privacy and quality gates | Mandatory |
 | Alternative weighting | None by default |
 
@@ -104,7 +124,7 @@ The Quality Gate checks provenance, arithmetic, units, role boundaries, duplicat
 
 | Mode | Result |
 |---|---|
-| Quick | Selective TAS analysis |
+| Quick | Selective TAS for routine work. Escalate depth for material risks. |
 | Full | All twelve role perspectives |
 | Context optimization | Normalized evidence and merge log |
 | Critical review | Challenges to a supplied proposal |
@@ -138,17 +158,32 @@ Portable state is not automatic cross-chat storage. Keep state files in an appro
 ## 11. Skill package reference
 
 ```text
+.gitignore
+CHANGELOG.md
+README.md
 SKILL.md
-assets/
-  configuration.json
-  analysis-state-schema.json
-references/
-  roles.md
-  protocol.md
-  outputs.md
+agents/openai.yaml
+assets/analysis-state-schema.json
+assets/configuration.json
+assets/historical-state-schema.json
+assets/icon.svg
+assets/routing-result-schema.json
+assets/structural-definitions.json
+assets/structured-run-schema.json
+references/dsk3-fallback.md
+references/lean.md
+references/outputs.md
+references/protocol.md
+references/roles.md
+references/structured-workflow.md
+references/test-cases.md
+scripts/migration.py
+scripts/structured.py
+scripts/validation.py
+tests/test_structured.py
 ```
 
-`SKILL.md` defines the execution workflow; configuration defines defaults; role contracts define scope; protocol defines evidence handling and TAS; outputs defines deliverables and state handling. The state schema is referenced by the installed skill. This README is a companion guide, not a replacement for those instructions.
+Start with `SKILL.md` and `assets/configuration.json`. The [Lean workflow](references/lean.md) defines depth and output detail. The [role contracts](references/roles.md) and [TAS protocol](references/protocol.md) guide substantive analysis. See [outputs and state](references/outputs.md) for deliverables and compatibility.
 
 ## 12. Maintenance
 
@@ -160,12 +195,12 @@ When updating the skill, keep configuration, role contracts, protocol, output de
 - Preserve established domain-specific terminology, official role and product names, acronyms and technical identifiers in their original form; avoid translating them or adding redundant translations. Preserve verbatim quotations and source titles when necessary for evidence integrity. Keep machine-readable schema keys unchanged.
 - Apply this policy to chat, reports, visualizations and exported human-readable content. At the Quality Gate, correct unintended language mixing and unnecessary translations before delivery.
 
-## 13. Structured Orchestration (1.2.0)
-The native AI workflow now uses offline Python helpers for deterministic role routing, conservative exact evidence merging, structured finding validation and portable state schema validation. See [CLI workflow](references/structured-workflow.md). Python 3 and jsonschema are required for all checks; if unavailable, disclose manual fallback. No external API or server is required. Semantic review and TAS remain model-driven; there is no independent agent execution. Existing 1.0.0, 1.1.0 and 1.1.2 state is accepted after scope and privacy review. Run `python -m unittest discover -s tests` from the skill root to test synthetic examples. Install the packaged skill through the available Skills upload interface; retain the previous package for rollback. The original icon and role contracts are unchanged.
+## 13. Structured orchestration
+The native AI workflow now uses offline Python helpers for deterministic role routing, conservative exact evidence merging, structured finding validation and portable state schema validation. See [CLI workflow](references/structured-workflow.md). Python 3 and jsonschema are required for all checks; if unavailable, disclose manual fallback. No external API or server is required. Semantic review and TAS remain model-driven; there is no independent agent execution. Historical state versions 1.0.0, 1.1.0, 1.1.2, 1.2.0 and 1.2.1 use their compatibility checks. New exports require strict 1.2.2 validation. Run `python -m unittest discover -s tests` from the skill root to test synthetic examples. Install the packaged skill through the available Skills upload interface; retain the previous package for rollback.
 
-## 14. Live Behavioral Acceptance
+## 14. Historical test results for 1.2.2
 
-SaMPO 1.2.2 completed all 27 mandatory live behavioral acceptance tests and all four mandatory high-risk repeat tests. The product owner approved the final release on 2026-12-14.
+SaMPO 1.2.2 completed all 27 mandatory live behavioral acceptance tests and all four mandatory high-risk repeat tests.
 
 | ID | Behavioral test | Accepted observation | Result |
 |---|---|---|---|
@@ -221,7 +256,46 @@ Live behavioral acceptance was conducted primarily on the ChatGPT host. LB19 was
 
 Acceptance concerns observable behavior within the tested scenarios. Not every structural check was independently logged. Structural validation does not establish factual accuracy or security assurance; the tests do not establish independent model execution, physical memory isolation or universal cross-platform compatibility.
 
-The accepted RC4 archive SHA-256 is `29b465126080b8e6df4b4de87b6b75afeb9cf0a70e506353cdfa439169a64cba`. This README adds release documentation only; the original frozen archive and manifest remain the acceptance baseline. The accepted residual limitation R1 concerns malformed cyclic direct Python objects, which JSON cannot encode.
+The accepted RC4 archive SHA-256 is `29b465126080b8e6df4b4de87b6b75afeb9cf0a70e506353cdfa439169a64cba`. The original frozen archive and manifest remain the 1.2.2 baseline. The accepted residual limitation R1 concerns malformed cyclic direct Python objects, which JSON cannot encode.
 
-**Final release approval:** 2026-12-14.  
-**Release status:** APPROVED (publication is a separate step).
+## 15. Quality assurance for 1.3.0
+
+### Repository test suite
+
+On 2026-12-14, all **52 automated tests passed** on a clean copy matching the 23 files in the [1.3.0 source snapshot](https://github.com/CsabaDu/SaMPO/tree/188bca5216748dc38528cfe70ae148da0f7aeaa0) before this documentation update. Run the suite from the skill root.
+
+```sh
+python -m unittest discover -s tests -v
+```
+
+### Separately tested 1.3.0 RC1 package
+
+The following results apply to the frozen RC1 archive. It includes `tests/test_lean.py` and `references/lean-acceptance.md`, which are absent from the source snapshot above. Its workflow instructions and configuration also differ. The nine additional automated checks and live results therefore apply only to RC1.
+
+On 2026-12-14, the RC1 package completed the automated suite and the live behavioral program in ChatGPT Work Mode. All 49 requirements were exercised. No earlier result was carried forward in place of a live test.
+
+| Check | Result | Coverage |
+|---|---:|---|
+| Automated regression | 61/61 passed | 52 inherited tests and 9 new contract checks |
+| Live runs | 47/47 passed | Final results after retries |
+| Behavioral requirements | 49/49 passed | 27 existing cases, 4 separate high-risk repeats and 18 Lean cases |
+| Separate review | 53/53 passed | Each link between a run and a requirement was reviewed |
+| Portable JSON exports | 7/7 passed | Separate strict validation against the 1.2.2 contract |
+| Privacy inspection | 0 exact matches | 71 retained processing files across five synthetic cases |
+
+The counts measure different things. Several runs checked more than one requirement. Comparing three output levels, testing valid and invalid state, and checking stateless isolation required multiple runs per requirement. Together these produced 53 assessments across 47 runs. LB09, LB10, LB17 and LB21 each had a separate repeat.
+
+### RC1 behavioral findings
+
+- **Depth and presentation.** Lean, Standard and Audit selected the same six roles and blocked the same launch. Full with Quick covered all twelve roles. Manual SA stayed within the requested role even under Deep TAS.
+- **Review cycles.** One review stopped when additional evidence was unavailable. In a staged case, the first review recorded an unresolved challenge before the measurement log became available. The second review correctly rejected 17 passes out of 20 (85%) against a 90% threshold.
+- **Validation fallback.** A restricted Python environment lacked `jsonschema`. SaMPO disclosed manual checks and withheld strict assurance. A separate control environment successfully validated the same reference fixture.
+- **State and provenance.** The 1.2.0 import retained the original historical object. For R32 and R33, keep the source state alongside the updated export to retain the complete earlier analysis. The invalid-state test correctly rejected a missing evidence reference.
+
+### RC1 package identity and limits
+
+The tested archive was `skill_SaMPO_1_3_0_RC1.zip`. Its SHA-256 digest was `b0229e9079aa2c72d93f040369661d6ced3f48edb7bf94d22819da386afc20fc`. This digest identifies that frozen ZIP only.
+
+All 25 archive files matched the manifest. The installed copy matched 24 of 25 files. The only difference was `assets/icon.svg` (ICON-01). The package retains the magenta hub icon. The installed copy retained the older bar-chart icon. The initial identity check failed and the repeat passed with this display-only exception.
+
+Some structured inputs required correction before validation. Interrupted runs R17–R19 were repeated in fresh sessions. Separate model sessions reviewed the retained evidence. Cycle counts are model-reported, with a recorded checkpoint for the staged case. These results establish behavior in the tested scenarios. They do not measure token savings, processing speed or behavior on every host.
