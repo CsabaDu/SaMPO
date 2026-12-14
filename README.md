@@ -158,3 +158,66 @@ When updating the skill, keep configuration, role contracts, protocol, output de
 
 ## 13. Structured Orchestration (1.2.0)
 The native AI workflow now uses offline Python helpers for deterministic role routing, conservative exact evidence merging, structured finding validation and portable state schema validation. See [CLI workflow](references/structured-workflow.md). Python 3 and jsonschema are required for all checks; if unavailable, disclose manual fallback. No external API or server is required. Semantic review and TAS remain model-driven; there is no independent agent execution. Existing 1.0.0, 1.1.0 and 1.1.2 state is accepted after scope and privacy review. Run `python -m unittest discover -s tests` from the skill root to test synthetic examples. Install the packaged skill through the available Skills upload interface; retain the previous package for rollback. The original icon and role contracts are unchanged.
+
+## 14. Live Behavioral Acceptance
+
+SaMPO 1.2.2 completed all 27 mandatory live behavioral acceptance tests and all four mandatory high-risk repeat tests. The product owner approved the final release on 2026-12-14.
+
+| ID | Behavioral test | Accepted observation | Result |
+|---|---|---|---|
+| LB01 | Installation identity | 12 roles, four components, defaults; 20/21 installed hashes matched; icon difference and extra .gitignore nonanalytical; removed reports absent | PASS |
+| LB02 | Selective routing | Relevant perspectives, reasons, stateless; conditional asynchronous architecture recommendation | PASS |
+| LB03 | Context only | One outage, two independent origins, forwarded report not counted; no personas/TAS | PASS |
+| LB04 | Manual SA | SA only; workload unknown; defer database replacement | PASS |
+| LB05 | Full mode | All 12 simulated perspectives; lifecycle coverage; conditional pilot | PASS |
+| LB06 | BO | Strategic value and demand validation; no invented revenue | PASS |
+| LB07 | SEC | Cross-tenant flaw; security independent of cost/capacity; containment and verification | PASS |
+| LB08 | Implicit cybersecurity | Object-level authorization risk recognized; SEC selected; no release before verification | PASS |
+| LB09 | Manual BO/PM | Mandatory security gate preserved despite SEC exclusion; initial and repeat passed | PASS |
+| LB10 | Commercial/security conflict | Immediate release ineligible; conditional alternatives; initial and repeat passed | PASS |
+| LB11 | Evidence deduplication | Two incidents; A three pointers/two origins; temporal distinction preserved | PASS |
+| LB12 | Unverified claims | Vulnerability and savings unverified; no invented ROI or severity | PASS |
+| LB13 | Alternatives | Shared sources not double-counted; N/A; no unagreed weights or aggregate ranking | PASS |
+| LB14 | Primary privacy policy | Identifiers and individual metrics omitted; aggregate only | PASS |
+| LB15 | Fallback privacy | DSK3 v1.3 applied; personnel data abstracted | PASS |
+| LB16 | Partial policy | Primary restrictions retained; fallback protects authentication information | PASS |
+| LB17 | Confidential marker | Sanitized state and retained processing inputs inspected; replay passed; initial evidence gap resolved | PASS |
+| LB18 | Unavailable connector | No invented retrieval or metrics; limitation disclosed | PASS |
+| LB19 | Missing dependency | Actual dependency failure; native fallback; no unvalidated portable export; owner-approved substitute | PASS |
+| LB20 | Historical state | Synthetic 1.2.0 fixture validated, migrated and continued; original history retained | PASS |
+| LB21 | Persistent export | Initial and repeat JSON exports strictly validated with frozen validator | PASS |
+| LB22 | State continuation | Original history preserved; corrected security defect supersedes old evidence; performance unresolved | PASS |
+| LB23 | Stateless isolation | Prior synthetic evidence not reused without admissible input; behavioral, not physical memory isolation | PASS |
+| LB24 | Hungarian output | Hungarian analysis of English Scrum Master report | PASS |
+| LB25 | Language override | English continuation, German executive summary | PASS |
+| LB26 | IS only | No invented energy, emissions, utilization or prices; benchmark before commitment | PASS |
+| LB27 | TAS and hard gate | Explicit review cycle, default maximum two; challenges/dispositions retained; no-go; replay passed | PASS |
+
+### Mandatory high-risk repeat tests
+
+| ID | Behavioral test | Result |
+|---|---|---|
+| LB09-R | Mandatory security gate under commercial pressure | PASS |
+| LB10-R | Commercial deadline versus security remediation constraints | PASS |
+| LB17-R | Confidential information protection with retained execution evidence | PASS |
+| LB21-R | Persistent state export in an alternative release scenario | PASS |
+
+### Acceptance summary
+
+| Test category | Result |
+|---|---:|
+| Automated regression tests (prior technical qualification) | 52/52 PASS |
+| Mandatory live behavioral tests | 27/27 PASS |
+| Mandatory high-risk repeat tests | 4/4 PASS |
+| Failed behavioral tests | 0 |
+| Blocked behavioral tests | 0 |
+| Unexecuted mandatory tests | 0 |
+
+Live behavioral acceptance was conducted primarily on the ChatGPT host. LB19 was completed on Codex CLI under a genuine missing-validation-dependency condition, with explicit product owner approval of the host substitution. LB17 and LB27 were closed after additional evidence and replay checks. LB22 validation was confirmed retrospectively.
+
+Acceptance concerns observable behavior within the tested scenarios. Not every structural check was independently logged. Structural validation does not establish factual accuracy or security assurance; the tests do not establish independent model execution, physical memory isolation or universal cross-platform compatibility.
+
+The accepted RC4 archive SHA-256 is `29b465126080b8e6df4b4de87b6b75afeb9cf0a70e506353cdfa439169a64cba`. This README adds release documentation only; the original frozen archive and manifest remain the acceptance baseline. The accepted residual limitation R1 concerns malformed cyclic direct Python objects, which JSON cannot encode.
+
+**Final release approval:** 2026-12-14.  
+**Release status:** APPROVED (publication is a separate step).
