@@ -4,7 +4,7 @@
 - Progressive reference loading, shared evidence and early exit after complete review.
 - Preserve mandatory safeguards and strict 1.2.2 state contract.
 - Resolve role scope independently of depth and output. Specify cycle evidence, safe reuse and invalidation.
-- Add contract tests and a live acceptance matrix. Live behavioral acceptance pending.
+- Add contract tests and a live acceptance matrix. The [QA results](README.md#15-quality-assurance-for-130) cover 61 automated tests and 49 behavioral requirements across 47 live runs.
 
 # SaMPO 1.2.2 — Structural Integrity & Explainability
 
