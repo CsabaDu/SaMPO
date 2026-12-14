@@ -1,4 +1,4 @@
-# SaMPO 1.3.0 RC1 — Lean Orchestration & Lean Output
+# SaMPO 1.3.0 — Lean Orchestration & Lean Output
 
 - Adaptive processing depth and independent output detail.
 - Progressive reference loading, shared evidence and early exit after complete review.

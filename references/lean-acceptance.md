@@ -1,4 +1,4 @@
-# RC1 host acceptance
+# SaMPO 1.3.0 host acceptance
 
 All cases start NOT RUN. Use a fresh approved installation with recorded fingerprints. Record exact prompt, sanitized actual response, available command results, reviewer, verdict and rationale. Keep synthetic evidence separate. For every prompt request a short execution summary with depth, role scope, detail level, cycles, stop reason and validation status. This summary does not change the requested detail level. No private reasoning. Mark unavailable prerequisites BLOCKED, observed violations FAIL. Require observed evidence for PASS. Retain the earlier LB01–27 and independent LB09/10/17/21 repeats separately. Prior approval cannot establish RC1 behavior.
 

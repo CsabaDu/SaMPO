@@ -1,4 +1,4 @@
-# Lean orchestration and output (1.3.0 RC1)
+# Lean orchestration and output (1.3.0)
 
 Resolve task, role scope, depth and presentation separately. Screen privacy before retrieval or writing any input. Apply the quality gate on every path. Reassess whenever evidence, scope or risk changes.
 

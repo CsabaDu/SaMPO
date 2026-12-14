@@ -1,6 +1,6 @@
 # SaMPO (SAFe Multi-Perspective Orchestrator)
 
-**Version:** 1.3.0 RC1 | **Runtime:** ChatGPT Skill | **Input:** Mixed | **Output:** Chat and downloadable artifacts
+**Version:** 1.3.0 | **Runtime:** ChatGPT Skill | **Input:** Mixed | **Output:** Chat and downloadable artifacts
 
 ## Lean orchestration (1.3.0)
 
@@ -272,7 +272,7 @@ python -m unittest discover -s tests -v
 
 ### RC1 test results
 
-The [frozen RC1 source](https://github.com/CsabaDu/SaMPO/tree/ce877a7d26242a6723a348a5cd731225c342e97b) matches all 25 files in the tested ZIP. The subsequent documentation update changes only this README and the changelog. See the [Lean cases](references/lean-acceptance.md) and [host checks](references/test-cases.md) for the scenarios.
+The [frozen RC1 source](https://github.com/CsabaDu/SaMPO/tree/ce877a7d26242a6723a348a5cd731225c342e97b) matches all 25 files in the tested ZIP. The 1.3.0 release updates the version labels and documentation. The Python helpers, role contracts, state schemas and automated tests are unchanged from RC1. See the [Lean cases](references/lean-acceptance.md) and [host checks](references/test-cases.md) for the scenarios.
 
 On 2026-12-14, the RC1 package completed the automated suite and the live behavioral program in ChatGPT Work Mode. All 49 requirements were exercised. No earlier result was carried forward in place of a live test.
 

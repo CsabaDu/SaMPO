@@ -2,7 +2,7 @@
 name: sampo
 description: SaMPO is short for SAFe Multi-Perspective Orchestrator. Analyze supplied or authorized connected context using SAFe role perspectives (POB) and thesis-antithesis-synthesis (TAS). Use when explicitly invoking SaMPO, SMPO or SAFe Multi-Perspective Orchestrator, or requesting multi-perspective SAFe analysis, context deduplication, critical review, decision alternatives, reports or visualizations across strategic business context, cybersecurity, product, architecture, delivery, operations and infrastructure sustainability/cost. Support selective or full role activation and optional portable analysis state. Preserve evidence, disagreements, uncertainty and confidentiality. Produce reports and visualizations only when requested.
 ---
-# SaMPO 1.3.0 RC1
+# SaMPO 1.3.0
 Read assets/configuration.json and references/lean.md on invocation. Load references/roles.md and references/protocol.md for substantive analysis; load references/outputs.md for artifacts or state. Apply the following four logical components: Context Processing, Master Orchestrator, TAS Engine, Quality Gate. Roles are simulated perspectives, not independent model instances or actual stakeholder opinions.
 
 1. Establish objective, scope, requested output, source boundaries and mode. Ask only for essential missing facts. Default to selective routing and stateless mode; accept explicit overrides. Never assume connector access.
