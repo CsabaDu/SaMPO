@@ -1,0 +1,16 @@
+# Lean orchestration and output (1.3.0)
+Processing depth and presentation detail are independent. Default to adaptive depth and Lean output. Explicit user requirements take precedence except mandatory safeguards.
+
+## Processing depth
+- Fast Path: simple explanation, skill capability question, formatting or context-only task without material risk, substantive judgment, state import/export or explicit TAS request. Use only relevant context and checks; do not simulate unnecessary roles or claim TAS execution. For context deduplication with evidence records, still run applicable structured deduplication and preserve provenance.
+- Selective TAS: default for substantive analysis. Load role contracts and protocol; select relevant roles with affected practitioners and counter-perspectives as required. Share one normalized evidence base; pass only relevant evidence IDs and excerpts to each perspective. Run routing, deduplication and structured validation as required by SKILL.md. Challenge material findings; do not repeat equivalent findings across roles.
+- Deep TAS: complex/high-risk decisions, material security implications, conflicting evidence or explicit deep/full request. Preserve mandatory security checks and route SEC when applicable. Full activates all twelve; deep does not automatically imply full. Manual selection retains its existing contract. Escalate depth if uncertainty or risk emerges.
+- Stop after the first complete review cycle if no material unresolved challenge can be improved with available evidence; otherwise use the existing second cycle. Never skip mandatory checks or conceal unresolved issues. Reuse unchanged validated results within the same run; revalidate changed findings and affected references. State operations always validate complete imported/exported state; incrementally reconcile changed evidence without losing provenance. Do not assume prior validation or cross-chat storage.
+
+## Output detail
+- Lean (default): answer first; integrate evidence pointers with findings; include only material risks, dissent, limitations and decision-critical questions. Combine overlapping conclusions, omit empty sections and repeated summaries. For substantive routing, give selected roles and compact exclusion rationale (group excluded roles by reason); retain full trace for audit/state when requested. No automatic charts, reports or files. Never omit mandatory security failures or uncertainty to meet brevity.
+- Standard: add scope, material evidence, relevant counterarguments and synthesis; include routing summary and prioritized open questions where useful.
+- Audit / Detailed: expose complete routing trace, evidence-linked role findings, material challenges and dispositions, validation status and limitations; never expose private reasoning. Preserve requested deliverables and explicit full role coverage at every output level.
+
+## Efficiency checks
+Avoid repeated source retrieval, repeated context summaries, duplicate evidence payloads and unchanged validation calls. Measure elapsed time, token use and redundancy only when actually observable; do not invent metrics or claim speed gains without benchmarks. Quality, privacy and security gates remain mandatory at all depths. State format remains 1.2.2; skill release version is independent.

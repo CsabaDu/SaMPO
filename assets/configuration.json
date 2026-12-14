@@ -1,21 +1,61 @@
 {
-  "version": "1.2.2",
+  "version": "1.3.0",
   "input": "mixed",
   "routing": "hybrid",
   "default_routing": "selective",
   "routing_domains": {
-    "business": ["PM", "PO", "BO"],
-    "strategic_business": ["PM", "BO"],
-    "cybersecurity": ["SA", "SD", "SEC"],
-    "flow": ["RTE", "SM"],
-    "architecture": ["SA", "SD"],
-    "implementation": ["SD", "JD", "PO"],
-    "capacity": ["SM", "SD"],
-    "operations": ["OP", "SD"],
-    "quality": ["QA", "SD"],
-    "knowledge": ["JD", "SM"],
-    "documentation": ["OP", "QA", "JD"],
-    "infrastructure": ["IS", "SA"]
+    "business": [
+      "PM",
+      "PO",
+      "BO"
+    ],
+    "strategic_business": [
+      "PM",
+      "BO"
+    ],
+    "cybersecurity": [
+      "SA",
+      "SD",
+      "SEC"
+    ],
+    "flow": [
+      "RTE",
+      "SM"
+    ],
+    "architecture": [
+      "SA",
+      "SD"
+    ],
+    "implementation": [
+      "SD",
+      "JD",
+      "PO"
+    ],
+    "capacity": [
+      "SM",
+      "SD"
+    ],
+    "operations": [
+      "OP",
+      "SD"
+    ],
+    "quality": [
+      "QA",
+      "SD"
+    ],
+    "knowledge": [
+      "JD",
+      "SM"
+    ],
+    "documentation": [
+      "OP",
+      "QA",
+      "JD"
+    ],
+    "infrastructure": [
+      "IS",
+      "SA"
+    ]
   },
   "roles": [
     "RTE",
@@ -40,5 +80,13 @@
   "quality_gate": true,
   "default_weighting": null,
   "privacy_policy_fallback": "references/dsk3-fallback.md",
-  "structured_orchestration": true
+  "structured_orchestration": true,
+  "state_schema_version": "1.2.2",
+  "default_output_detail": "lean",
+  "output_detail_modes": [
+    "lean",
+    "standard",
+    "audit"
+  ],
+  "processing_depth": "adaptive"
 }

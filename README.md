@@ -1,6 +1,10 @@
 # SaMPO (SAFe Multi-Perspective Orchestrator)
 
-**Version:** 1.2.2 | **Runtime:** ChatGPT Skill | **Input:** Mixed | **Output:** Chat and downloadable artifacts
+**Version:** 1.3.0 | **Runtime:** ChatGPT Skill | **Input:** Mixed | **Output:** Chat and downloadable artifacts
+
+## Lean orchestration (1.3.0)
+
+Adaptive Fast Path, Selective TAS and Deep TAS reduce unnecessary processing. Lean is the default output; Standard and Audit are optional. Mandatory safeguards remain unchanged. The state contract remains 1.2.2. See [Lean workflow](references/lean.md). Previous acceptance results below apply to 1.2.2 only; live 1.3.0 acceptance is pending.
 
 ## 1. Purpose
 
@@ -61,7 +65,7 @@ The PO is the only reference-team role evaluating business value. Capacity is pr
 | Privacy and quality gates | Mandatory |
 | Alternative weighting | None by default |
 
-Selective routing activates relevant roles and normally a relevant counter-perspective for cross-domain decisions. Full routing activates all twelve roles. Manual routing uses explicitly specified role IDs without bypassing safeguards. Context-only processing may omit specialists. Activated and excluded roles and reasons are disclosed.
+Selective routing activates relevant roles and normally a relevant counter-perspective for cross-domain decisions. Full routing activates all twelve roles. Manual routing uses explicitly specified role IDs without bypassing safeguards. Context-only processing may omit specialists. Routing reasons are recorded; Lean groups exclusions, Audit exposes the complete trace.
 
 ## 5. How to use
 
@@ -109,7 +113,7 @@ The Quality Gate checks provenance, arithmetic, units, role boundaries, duplicat
 | Visualization | Requested diagrams or charts |
 | Custom | Explicitly selected roles |
 
-Modes can be combined. Default chat output includes scope and coverage, activated roles, executive summary, evidence-backed findings, counterarguments, synthesis, prioritized open questions and limitations. Markdown, JSON, Excel and PowerPoint may be generated when requested and supported. Quantitative outputs require defined units, denominators, grain and time windows. Illustrative scenarios must be labeled; numeric chart data must not be invented.
+Modes can be combined. Default chat output is Lean: answer first, evidence-linked findings, material dissent, risks, limitations and decision-critical questions. Standard and Audit add detail independently of processing depth. Markdown, JSON, Excel and PowerPoint may be generated when requested and supported. Quantitative outputs require defined units, denominators, grain and time windows. Illustrative scenarios must be labeled; numeric chart data must not be invented.
 
 ## 8. Alternative evaluation
 
